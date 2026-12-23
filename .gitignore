@@ -1,0 +1,55 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+*.db
+*.db-*
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+.vscode/
+.idea/
+*.log
+test-results/
+
+# External checkouts, comparison prototypes and downloaded source archives
+references/
+reference/
+_refs/
+参考项目/
+参考资料/
+参考代码/
+参考源码/
+参考/
+upstream/
+vendor-projects/
+full-stack-fastapi-template*/
+Admin.NET*/
+open-im-server*/
+zulip-master/
+*.tar.gz
+*.tgz
+*.zip
+
+# Local DB snapshots
+.backups/
+*.dump
+
+# Locally signed client packages
+/releases/
+
+# Built installers for the public download page
+/frontend/public/downloads/
+
+# Local operations, signing material and disposable test directories
+/operator.hash
+/.tmp-pytest-base-*/
+*.pfx
+*.p12
+*.jks
+*.keystore
+*.pem
+*.key

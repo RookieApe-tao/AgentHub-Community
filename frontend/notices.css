@@ -1,0 +1,20 @@
+.noticePanel{width:min(500px,92vw);max-height:82dvh;border:0;border-radius:18px;padding:0;color:inherit;background:white;box-shadow:0 24px 80px #081b3240}
+.noticePanel[open]{display:flex;flex-direction:column}
+.noticePanel::backdrop{background:#091d3359}
+.night .noticePanel{background:#1b2a36}
+.noticeBar,.noticeFoot{display:flex;align-items:center;gap:10px;padding:14px 20px}
+.noticeBar{border-bottom:1px solid var(--line)}
+.noticeBar>svg{color:var(--teal)}
+.noticeBar button{margin-left:auto;padding:7px}
+.noticeFoot{justify-content:space-between;border-top:1px solid var(--line)}
+.noticeList{padding:0 20px;overflow:auto;overscroll-behavior:contain}
+.noticeList section{margin:16px 0;background:var(--tint);border-radius:12px;padding:15px}
+.noticeList section strong{color:var(--teal)}
+.noticeList details{padding:16px 0}
+.noticeList details+details{border-top:1px solid var(--line)}
+.noticeList summary{cursor:pointer;overflow-wrap:anywhere}
+.noticeList small{display:block;margin:4px 0 0 17px}
+.noticeList p{white-space:pre-wrap;line-height:1.75;margin:10px 0 0}
+.noticeList .muted{margin:24px 0}
+.side .noticeOpen{padding:6px;margin-left:auto}
+.side .noticeOpen+button{margin-left:0}

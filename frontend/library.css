@@ -1,0 +1,6 @@
+.library{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.library .row{flex-wrap:wrap}
+.library label{display:block}
+.library input:not([type=checkbox]),.library textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+.library .entry{text-align:left}
+.feed article:focus{outline:2px solid var(--teal);outline-offset:3px}

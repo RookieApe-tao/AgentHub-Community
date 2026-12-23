@@ -1,0 +1,13 @@
+.connectHub,.genInfo{min-width:0;max-width:100%;overflow-wrap:anywhere;font-size:13px;line-height:1.6}
+.connectHub{margin-block:12px;padding:12px;border:1px solid #7992b34a;border-radius:12px}
+.connectHub summary{cursor:pointer;font-weight:600}
+.connectHub :is(form,textarea,select,label,button){margin-block:6px;max-width:100%;min-width:0}
+.connectHub label{display:block}
+.connectHub input[type=checkbox]{width:auto;height:auto;vertical-align:middle}
+.connectHub textarea,.connectHub select{display:block;width:100%}
+.connectHub button,.genInfo button{padding:6px 10px;border-radius:8px;margin-right:4px}
+.answerGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px}
+.answerGrid article{min-width:0;padding:12px;background:#7795bf14;border-radius:10px}
+.answerGrid strong{display:block}
+.genInfo{padding:4px 12px;max-height:24vh;overflow:auto}
+.genText{white-space:pre-wrap;max-height:36vh;overflow:auto}

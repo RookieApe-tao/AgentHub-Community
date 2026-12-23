@@ -1,0 +1,7 @@
+services:
+  console:
+    restart: unless-stopped
+    volumes:
+      - ./admin/main.py:/console/main.py:ro
+      - ./admin/static:/console/static:ro
+      - ./metrics:/metrics:ro

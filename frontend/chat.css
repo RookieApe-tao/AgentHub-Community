@@ -1,0 +1,92 @@
+/* Keep native keyboard and mobile pickers. Multi-select lists have no arrow. */
+select{
+ min-width:0;max-width:100%;font:inherit;color:inherit;background-color:#fff;
+ border:1px solid #dce3e7;border-radius:9px;padding:8px 11px
+}
+.night select{background-color:#1b2a36;color:#edf2f7;border-color:#4b6372}
+select:not([multiple]):not([size]):not(.pollPeriod select){
+ appearance:none;cursor:pointer;text-overflow:ellipsis;padding-right:32px;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%238093a3' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+ background-repeat:no-repeat;background-position:right 9px center
+}
+select:enabled:is(:hover,:focus-visible){border-color:var(--teal)}
+select:disabled{opacity:.6}
+select option{color:#202935;background:#fff}
+.night select option{color:#edf2f7;background:#1b2a36}
+@media(forced-colors:active){select:not([multiple]):not([size]):not(.pollPeriod select){appearance:auto;background-image:none;padding-right:8px}}
+.shell main>header{position:relative}
+.chatTools{margin-left:auto;display:flex;align-items:center;gap:4px;min-width:0}
+.chatTools select{width:clamp(114px,13vw,182px);height:36px;padding-block:4px}
+.chatTools button,header .searchToggle,header .historySearch button{display:flex;padding:8px;color:inherit}
+.chatTools button:hover,header .searchToggle[aria-expanded=true]{color:var(--teal);background:var(--tint)}
+.chatTools+.assignButton{margin-left:0}
+header .historySearch{
+ position:absolute;z-index:12;top:calc(100% + 6px);right:16px;
+ width:min(360px,calc(100% - 32px));margin:0;background:#fff;
+ border:1px solid var(--line);box-shadow:0 5px 20px #2036451c;padding:5px 8px 5px 14px
+}
+.night header .historySearch{background:#1b2a36}
+header .historySearch input{border:0;color:inherit;min-width:0;width:0}
+header .historySearch:focus-within{border-color:var(--teal)}
+.shell>main{min-height:0}
+.feed{min-height:0;overflow-anchor:none;overscroll-behavior:contain}
+.feed .older,.feed .latest{margin:0 auto 12px;color:var(--teal);font-size:13px}
+.feed .older{padding:4px 12px}
+.downloadLink,.downloads a{display:flex;align-items:center;gap:8px;text-decoration:none}
+.auth .downloadLink{margin:12px auto 0;width:fit-content;color:var(--teal)}
+.side .downloadLink{color:inherit;border-radius:9px;gap:12px}
+.downloads{width:min(760px,100%);margin:auto;padding:24px}
+.downloadNav,.packageRow{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.downloadNav strong{font-size:19px;overflow-wrap:anywhere}
+.downloads a{color:var(--teal);flex:none}
+.downloads section{margin-top:clamp(32px,10vh,96px);border-top:4px solid var(--teal);background:white;padding:clamp(22px,5vw,50px);border-radius:4px 4px 16px 16px}
+.downloads h1{font-size:30px}
+.downloads p{color:#536375;margin:6px 0 32px}
+.downloads .packageRow{flex-wrap:wrap;border-top:1px solid var(--line);padding:24px 0}
+.packageRow>svg{width:32px;height:32px;color:var(--teal)}
+.packageRow div{flex:1}
+.packageRow p{width:100%;font-size:13px;margin:0 0 0 48px}
+.downloads .primary{background:#007e6b;color:#fff;border-radius:9px;padding:10px 18px;justify-content:center}
+.downloads .primary:hover{background:#006c5b}
+.checksums{padding-top:20px;border-top:1px solid var(--line);font-size:13px}
+@media(max-width:1000px){
+ .chatTools button span{display:none}
+ .chatTools{gap:1px}
+ .chatTools select{width:104px}
+ .chatTools button{padding:7px}
+}
+@media(max-width:540px){
+ select{font-size:16px}
+ .shell main>header:has(.chatTools){padding-inline:5px;gap:2px}
+ .chatTools select{width:98px;font-size:14px;padding-left:7px}
+ .chatTools button{padding:7px 5px}
+ .chatTools+.assignButton{padding:7px;font-size:13px}
+ .shell main>header:has(.chatTools) h3{font-size:16px;min-width:32px}
+ .downloads{padding:16px}
+ .packageRow .primary{width:100%}
+ .packageRow p{margin:0}
+}
+@media(max-width:360px){
+ .chatTools select{width:96px;font-size:13px}
+ .chatTools button{padding:7px 4px}
+ .chatTools+.assignButton{padding-inline:4px}
+ .shell main>header:has(.chatTools)>button:first-child{padding-inline:4px}
+}
+
+.quickActions{position:relative;flex:none}
+.quickAdd{width:36px;height:36px;padding:0;color:var(--teal);background:var(--tint);border-radius:10px}
+.quickAdd svg{width:22px;height:22px;stroke-width:2}
+.quickAdd[aria-expanded=true],.quickAdd:hover{background:#007e6b;color:white}
+.quickList{position:absolute;right:0;top:calc(100% + 8px);width:176px;max-height:calc(100dvh - 104px);overflow:auto;z-index:25;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 28px #17283924}
+.night .quickList{background:#20323f}
+.quickList :is(button,a){width:100%;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:11px 13px;color:inherit;text-decoration:none;border-radius:7px}
+.quickList :is(button,a):hover{background:var(--tint);color:var(--teal)}
+.quickList a{border-top:1px solid var(--line);margin-top:3px}
+.quickList svg{width:18px;height:18px}
+
+.clientSettings{border-top:1px solid var(--line);padding-top:10px;margin-top:8px}
+.clientSettings small{padding:0 11px}
+.clientSettings a.entry{color:inherit;text-decoration:none;border-radius:9px}
+.clientSettings a.entry svg:first-child{margin-left:0}
+.loginClient{margin:0 auto 18px;max-width:250px}
+.loginClient summary{text-align:center;color:var(--teal);cursor:pointer}

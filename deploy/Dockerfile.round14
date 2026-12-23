@@ -1,0 +1,7 @@
+# Offline extension for hosts already running the round2 Python runtime.
+# Build context contains only the two universal wheels from PyPI.
+FROM agenthub-runtime:round2
+USER root
+COPY *.whl /tmp/wheels/
+RUN python -m pip install --disable-pip-version-check --no-cache-dir --no-index --find-links=/tmp/wheels httpx==0.28.1 httpcore==1.0.9 && python -m pip check
+USER 10001

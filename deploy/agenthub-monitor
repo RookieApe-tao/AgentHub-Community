@@ -1,0 +1,1 @@
+* * * * * root /usr/bin/flock -n /run/lock/agenthub-monitor.lock /usr/bin/python3 -I /opt/agenthub/deploy/monitor.py

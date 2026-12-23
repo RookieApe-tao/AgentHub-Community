@@ -1,0 +1,40 @@
+.agentLine{justify-content:space-between;flex-wrap:wrap;gap:8px}
+.agentCheck{padding:10px 0}
+.agentCheck button{margin-top:10px}
+.agentDetails{margin:14px 0;border:1px solid var(--line);border-radius:12px;padding:0 14px}
+.agentDetails summary{display:flex;gap:10px;align-items:center;cursor:pointer;font-weight:600;min-height:50px;list-style:none}
+.agentDetails summary:after{content:'＋';margin-left:auto;color:var(--gray)}
+.agentDetails[open]{padding-bottom:15px}
+.agentDetails[open] summary:after{content:'−'}
+.agentDetails summary svg,.agentRequest b,.agentTools [role=status],.agentCheck [role=status]{color:var(--teal)}
+.agentRequest b.problem{color:#bf6044}
+.agentGrants{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:5px 0 18px}
+.agentGrants label{display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin:0}
+.agentGrants input{width:18px;height:18px;margin:3px 0;flex:none;accent-color:var(--teal)}
+.agentTools small,.agentMetrics strong{display:block}
+.agentMetrics{display:grid;grid-template-columns:repeat(5,1fr);background:var(--tint);border-radius:10px;text-align:center;padding:12px 3px;margin-top:12px}
+.agentMetrics small{color:inherit;font-size:12px}
+.agentTools,.agentRequest{overflow-wrap:anywhere}
+.agentRequest{display:flex;align-items:center;border-top:1px solid var(--line);padding:10px 0;gap:10px}
+.agentRequest{justify-content:flex-start}
+.agentRequest b{flex:none;min-width:30px}
+.agentRequest code{font-size:13px}
+.agentBody{flex:1;min-width:0;display:grid;gap:3px}
+.agentBody small{color:var(--gray);font-size:12px;line-height:1.5}
+.agentReason,.agentGood,.agentAdvice{margin:2px 0 0;font-size:13px;line-height:1.55}
+.agentGood{color:var(--teal)}
+.agentReason{color:#bf6044;font-weight:600}
+.agentAdvice{color:var(--gray)}
+.agentNote{margin:8px 0;color:var(--gray);font-size:12px;line-height:1.6}
+.agentCheck{display:grid;gap:8px}
+.agentCheck label{display:grid;gap:4px}
+.agentCheck label small{font-size:12px}
+.agentCheck button{justify-self:start;margin-top:0}
+.agentCheck input{max-width:100%}
+.agentCheck [role=alert],.agentCheck [role=status]{margin:0;font-size:13px;line-height:1.6}
+.agentCheck [role=alert]{color:#bf6044}
+.agentCheck [role=alert] strong,.agentCheck [role=status] strong{display:block}
+.agentCheck small{display:block;color:inherit;font-weight:400}
+.agentRequest + .agentRequest{margin-top:0}
+.agentTools .row.controls{margin-top:8px}
+@media(max-width:520px){.agentGrants{grid-template-columns:1fr}.agentMetrics{grid-template-columns:repeat(3,1fr);row-gap:10px}.agentRequest{align-items:flex-start;gap:8px}.agentTools .row>button{flex:1}}

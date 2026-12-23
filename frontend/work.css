@@ -1,0 +1,63 @@
+.workfilters,.workmeta{display:flex;align-items:center;gap:5px;margin:14px 0;color:var(--gray);flex-wrap:wrap}
+.workfilters button{padding:6px 8px;font-size:13px}
+.workicon,.workstatus{display:inline-flex;padding:9px;border-radius:10px;color:var(--teal);background:var(--tint);flex:none}
+.workstatus{padding:4px 10px;font-size:13px}
+.workmain .blocked,.workmain .pending,.workicon.blocked,.workicon.need_approval{color:#945511;background:#fff2dd}
+.workmain .failed,.workmain .rejected{background:#ffebe9;color:#ab3932}
+.workmain .row{flex-wrap:wrap;justify-content:flex-start}
+.workmain .row>h2,.workform .row label{flex:1;min-width:145px}
+.workmain .workmeta{font-size:13px;gap:8px}
+.workmain p,.workmain pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.workmain pre{padding:15px;background:#f5f7f9;border-radius:9px;font:14px/1.7 Consolas,monospace;unicode-bidi:isolate}
+.workform textarea,.workform select{display:block;border:1px solid #dce3e7;border-radius:9px;padding:11px;width:100%;background:white;color:inherit;font:inherit;margin-top:6px}
+.workform textarea{min-height:105px}
+.workform button{margin-top:20px}
+.timeline{margin:20px 0 0 7px;border-left:1px solid #cce8e3}
+.timeline>div{position:relative;padding:0 0 10px 22px}
+.timeline>div:before{content:"";position:absolute;left:-5px;top:7px;width:9px;height:9px;border-radius:50%;background:var(--teal)}
+.timeline p{margin:5px 0 12px!important}
+.timeline small{margin-left:6px}
+.linkedTasks{display:flex;gap:8px;padding:8px 4%;flex:none;overflow:auto;background:white;border-bottom:1px solid var(--line)}
+.linkedTasks button{background:#f0f6f6;color:#164e4a;max-width:100%;padding:7px 10px;font-size:13px}
+.linkedTasks span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.linkedTasks small{flex:none;color:var(--teal)}
+
+.taskViews{display:grid;grid-template-columns:1fr 1fr 1.4fr;background:#8094ab12;padding:4px;border-radius:12px}
+.taskViews button{padding:7px 2px}
+.workmain.overview .paper{max-width:1260px;padding:clamp(12px,2vw,30px)}
+.workmain.overview .scroll{padding:2%}
+.planNumbers{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:10px;margin-bottom:20px}
+.planNumbers>div,.taskLane,.taskOptions,.planLinks{padding:14px;background:#7893a00e;border:1px solid var(--line);border-radius:14px;min-width:0}
+.planNumbers strong{display:block;font-size:clamp(17px,2vw,24px);margin-top:6px}
+.planNumbers>div:first-child{background:var(--tint);color:var(--teal)}
+.laneGrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));align-items:start}
+.taskLane{border-top:3px solid #7297b4;padding:10px}
+.taskLane:nth-child(3){border-top-color:#18a891}
+.taskLane:nth-child(4){border-top-color:#e29140}
+.taskLane:nth-child(5){border-top-color:#95a5aa}
+.taskLane h3{font-size:15px;margin:0 0 10px}
+.planCard{display:grid;gap:5px;width:100%;background:white;border:1px solid var(--line);text-align:left;justify-content:stretch;grid-template-columns:minmax(0,1fr);padding:11px;margin:8px 0}
+.night .planCard,.night .presetRow select,.night .taskOptions fieldset{background:#223440;color:inherit}
+.planCard:hover{border-color:var(--teal);background:var(--tint)}
+.lateTag{color:#bc532c;font-size:12px}
+.monthStrip,.presetRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+.monthStrip button{padding:7px}
+.monthStrip h2{font-size:16px}
+.monthStrip button:last-child{margin-left:auto}
+.dayGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.dayGrid button{display:grid;grid-template-rows:22px 18px;gap:1px;align-content:center;border:1px solid var(--line);padding:7px 0}
+.dayGrid b{font-size:12px;color:var(--teal)}
+.dayGrid .lateTag{color:#c85b27}
+.dayGrid .faded{opacity:.55}
+.dayGrid [aria-pressed=true]{background:var(--tint);border-color:var(--teal)}
+.taskOptions{margin-top:16px}
+.taskOptions summary,.planInfo summary{cursor:pointer;color:var(--teal);font-weight:bold}
+.taskOptions .taskCheck{display:flex;gap:10px;align-items:center;margin:10px 0;overflow-wrap:anywhere}
+.taskCheck input{width:17px;height:17px;flex-shrink:0;accent-color:var(--teal);margin:0}
+.taskOptions fieldset{min-width:0;background:white;border-radius:12px;border:1px solid var(--line);padding:14px;margin:12px 0}
+.taskOptions button{margin:8px 0}
+.depList{max-height:165px;overflow:auto}
+.presetRow select{min-width:0;max-width:100%;flex:1;padding:9px;color:inherit;border-radius:10px;border:1px solid var(--line)}
+.planLinks,.planInfo details{margin:10px 0}
+.planLinks button{display:block;text-align:left;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+@media(max-width:720px){.workmain .paper{padding:16px}.planNumbers{gap:5px}.planNumbers>div{padding:9px}.planNumbers small{font-size:11px}.monthStrip{gap:2px}.monthStrip button{padding:4px}.workform .row label{max-width:100%}.workform input{min-width:0;max-width:100%}}

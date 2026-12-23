@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>AgentHub · 运营控制台</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css?v=layout2">
+</head>
+<body>
+  <section id="login" class="loginShell" hidden>
+    <form id="loginForm" class="loginCard" novalidate>
+      <div class="loginMark"><span class="logo">A</span></div>
+      <p class="eyebrow">AGENTHUB OPERATIONS</p>
+      <h1>AgentHub 运营控制台</h1>
+      <p class="loginLead">请使用独立运营账号登录。此处的会话与用户端完全隔离。</p>
+      <a data-source href="/source/AgentHub-source.zip" download hidden>AGPL v3 · 对应源码</a>
+      <label for="loginId">管理员账号</label>
+      <input id="loginId" name="id" autocomplete="username" maxlength="128" required>
+      <label for="loginPassword">密码</label>
+      <input id="loginPassword" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+      <label hidden id="loginCodeLabel" for="loginCode">动态码或一次性恢复码</label>
+      <input hidden disabled id="loginCode" type="password" autocomplete="one-time-code" maxlength="64">
+      <button class="btn primary wide" type="submit" id="loginSubmit">登录后台</button>
+      <output id="loginError" class="formError" role="alert" aria-live="polite"></output>
+      <p class="loginFoot">仅限授权运营人员访问 · 写入操作均记录审计</p>
+    </form>
+  </section>
+
+  <div id="console" class="shell" hidden>
+    <aside class="sidebar">
+      <div class="sidebarBrand"><span class="logo">A</span><div><strong>AgentHub</strong><small>平台运营中心</small></div></div>
+      <nav aria-label="后台导航">
+        <p class="navLabel">运营</p>
+        <button type="button" data-page="dashboard"><span class="navIcon" aria-hidden="true">▦</span>数据概览</button>
+        <button type="button" data-page="users"><span class="navIcon" aria-hidden="true">◎</span>用户管理</button>
+        <button type="button" data-page="agents"><span class="navIcon" aria-hidden="true">◇</span>助手管理</button>
+        <button type="button" data-page="requests"><span class="navIcon" aria-hidden="true">⇄</span>请求日志</button>
+        <p class="navLabel">协作</p>
+        <button type="button" data-page="tasks"><span class="navIcon" aria-hidden="true">☑</span>任务管理</button>
+        <button type="button" data-page="groups"><span class="navIcon" aria-hidden="true">◫</span>群聊管理</button>
+        <p class="navLabel">内容与安全</p>
+        <button type="button" data-page="reports"><span class="navIcon" aria-hidden="true">⚐</span>举报中心</button>
+        <button type="button" data-page="rules"><span class="navIcon" aria-hidden="true">⊘</span>敏感词管理</button>
+        <button type="button" data-page="review"><span class="navIcon" aria-hidden="true">⌕</span>内容审核</button>
+        <button type="button" data-page="appeals"><span class="navIcon" aria-hidden="true">✎</span>申诉复核</button>
+        <button type="button" data-page="audit"><span class="navIcon" aria-hidden="true">☰</span>操作审计</button>
+        <button type="button" data-page="security"><span class="navIcon" aria-hidden="true">⚑</span>安全中心</button>
+        <p class="navLabel">系统</p>
+        <button type="button" data-page="notifications"><span class="navIcon" aria-hidden="true">✉</span>通知管理</button>
+        <button type="button" data-page="storage"><span class="navIcon" aria-hidden="true">◫</span>存储管理</button>
+        <button type="button" data-page="monitor"><span class="navIcon" aria-hidden="true">◴</span>运维中心</button>
+        <button type="button" data-page="settings"><span class="navIcon" aria-hidden="true">⚙</span>系统设置</button>
+      </nav>
+      <footer class="sideFoot">
+        <div class="who"><span class="whoDot" aria-hidden="true"></span><div><strong id="identity"></strong><small>运营管理员 · 独立会话</small></div></div>
+        <a class="btn ghost small" data-source href="/source/AgentHub-source.zip" download hidden>AGPL v3 · 对应源码</a>
+        <button id="logout" class="btn ghost small" type="button">退出登录</button>
+      </footer>
+    </aside>
+    <main class="mainArea">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">OPERATIONS CONSOLE</p>
+          <h1 id="pageTitle">数据概览</h1>
+          <p id="pageSubtitle" class="subtitle"></p>
+        </div>
+        <div class="topActions"><time id="clock"></time><button id="refresh" class="btn ghost" type="button">↻ 刷新</button></div>
+      </header>
+      <section id="screen" class="screen" aria-live="polite"></section>
+    </main>
+  </div>
+
+  <dialog id="actionDialog" class="dialog">
+    <form id="actionForm" novalidate>
+      <h2 id="actionTitle">确认账号操作</h2>
+      <p id="actionText" class="dialogText"></p>
+      <div id="quotaField" hidden>
+        <label for="quotaMode">配额规则</label>
+        <select id="quotaMode">
+          <option value="inherit">继承系统默认</option>
+          <option value="limit">单独设置配额</option>
+          <option value="unlimited">单独不限额</option>
+        </select>
+        <label for="quotaValue">附件配额（MiB）</label>
+        <input id="quotaValue" inputmode="numeric" maxlength="7" placeholder="请输入整数">
+        <p class="cardSub">填 0 暂停新增上传。最大 1048576 MiB。</p>
+      </div>
+      <label id="why" for="ban"><span id="actionReasonLabel">封号原因</span><input id="ban" maxlength="120" autocomplete="off" placeholder="请填写操作原因"></label>
+      <p id="actionError" class="formError" role="alert"></p>
+      <div class="dialogActions">
+        <button id="cancel" class="btn ghost" type="button">取消</button>
+        <button id="confirm" class="btn primary" type="submit">确认执行</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="appealDialog" class="dialog">
+    <form id="appealForm" novalidate>
+      <h2>申诉复核</h2>
+      <p id="appealContext" class="dialogText"></p>
+      <blockquote id="appealQuote" class="appealQuote"></blockquote>
+      <label for="appealReply">复核回复</label>
+      <textarea id="appealReply" maxlength="500" rows="4" placeholder="填写给用户的复核回复"></textarea>
+      <p id="appealError" class="formError" role="alert"></p>
+      <div class="dialogActions">
+        <button class="btn ghost" type="button" data-appeal-cancel>取消</button>
+        <button class="btn danger" type="button" data-appeal-decide="false">驳回申诉</button>
+        <button class="btn primary" type="button" data-appeal-decide="true">批准解封</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="notice" class="notice" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript">运营控制台需要启用 JavaScript。</p></noscript>
+  <script src="/app.js?v=layout2"></script>
+</body>
+</html>

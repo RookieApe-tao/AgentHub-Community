@@ -1,0 +1,21 @@
+services:
+  db:
+    restart: unless-stopped
+  migrate:
+    image: agenthub-runtime:round14
+    volumes:
+      - ./backend:/app:ro
+  backend:
+    image: agenthub-runtime:round14
+    volumes:
+      - ./backend:/app:ro
+      - ./metrics:/metrics:ro
+    environment:
+      AGENT_IP_BASE: "${AGENT_IP_BASE:-}"
+      COOKIE_SECURE: "1"
+    restart: unless-stopped
+  web:
+    restart: unless-stopped
+    volumes:
+      - ./deploy/internal.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./dist:/usr/share/nginx/html:ro

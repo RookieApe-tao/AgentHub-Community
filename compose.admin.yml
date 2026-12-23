@@ -1,0 +1,26 @@
+# Operator plane. Deploy separately from the user plane.
+services:
+  console:
+    build: ./admin
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://hub_ops:${ADMIN_DB_PASSWORD:?missing DB credential}@hub-db:5432/app
+      ADMIN_ID: ${ADMIN_ID:?missing operator ID}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?missing operator hash}
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+    volumes:
+      - factor-data:/factor
+    networks: [management]
+    ports:
+      - "${ADMIN_BIND:-127.0.0.2}:${ADMIN_PORT:-18783}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 4s
+      retries: 12
+      timeout: 4s
+networks:
+  management:
+    external: true
+    name: ${DB_NETWORK:-agenthub_management}
+volumes:
+  factor-data: {}

@@ -1,0 +1,21 @@
+article>div{min-width:0}
+article .rich{background:white;border-radius:3px 14px 14px;margin-top:6px;padding:12px 15px;line-height:1.7;font-size:15px;text-align:left}
+.mine .rich{background:#cff3e8;border-radius:14px 3px 14px 14px}
+.night article .rich{background:#1b2a36;color:#edf2f7}
+.night .mine .rich{background:#185548}
+.rich.rich{white-space:normal}
+.rich.rich p,.night .rich.rich p{background:none;margin:0;padding:0;white-space:pre-wrap}
+.rich>:not(:first-child){margin-top:.6em}
+.rich :is(h1,h2,h3,h4,ul,ol,blockquote,pre){margin:0}
+.rich :is(h1,h2,h3){font-size:1.15em}
+.rich blockquote{padding-left:10px;border-left:3px solid var(--teal)}
+.rich .tableScroll,.snippet pre{overflow:auto;max-width:100%}
+.rich table{border-collapse:collapse;white-space:nowrap}
+.rich :is(td,th){border:1px solid #82979d75;padding:4px 9px}
+.rich .snippet{background:#152736;color:#e9f1ff;padding:10px;border-radius:8px;font-size:13px}
+.snippet .row{justify-content:space-between;color:#acd3e3}
+.snippet button{color:white;padding:4px}
+.snippet :is(.hljs-keyword,.hljs-literal){color:#ffadbf}
+.snippet :is(.hljs-title,.hljs-number,.hljs-attr){color:#f6ce84}
+.snippet .hljs-string{color:#7dedbe}
+.snippet .hljs-comment{color:#abc1d2}
