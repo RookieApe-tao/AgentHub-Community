@@ -123,11 +123,51 @@ def test_report_visibility_and_rules(clients):
     assert a.post("agents/"+x+"/messages",json=body).status_code == 422
     assert a.post("messages/bob",json={**body,"body":"ok"}).is_success
 
+def test_chat_attachment_types(clients):
+    import struct
+    a, b, _ = clients
+    setup_room(clients)
+    url = "conversations/friend/bob/files"
+    gif = b"GIF89a" + struct.pack("<HHBBB", 1, 1, 0, 0, 0) + b"\x3b"
+    files = [
+        ("说明.md", "# 标题\n\n正文".encode()),
+        ("数据.csv", "日期,数量\n2026-01-01,3\n".encode()),
+        ("配置.yaml", "debug: true\n".encode()),
+        ("页面.html", "<!doctype html><p>你好</p>".encode()),
+        ("运行.log", "2026-01-01 启动\n".encode()),
+        ("动图.gif", gif),
+        ("图片.webp", b"RIFF" + struct.pack("<I", 16) + b"WEBPVP8L" + struct.pack("<I", 4) + bytes(4)),
+        ("位图.bmp", b"BM" + struct.pack("<IHHI", 58, 0, 0, 54)
+            + struct.pack("<IiiHHIIiiII", 40, 1, 1, 1, 24, 0, 4, 2835, 2835, 0, 0) + bytes(4)),
+    ]
+    ids = {}
+    for name, content in files:
+        sent = a.post(url, json={"client_id": "type-" + name, "name": name,
+                                 "content": b64encode(content).decode()})
+        assert sent.status_code == 200, (name, sent.text)
+        ids[name] = sent.json()["id"]
+        assert b.get("files/" + ids[name]).content == content
+    text = a.get("files/" + ids["说明.md"] + "/text")
+    assert text.status_code == 200 and text.json() == {"text": "# 标题\n\n正文"}
+    bad = b64encode(gif).decode()
+    for name, content in [
+        ("伪造.webp", bad),
+        ("伪造.bmp", bad),
+        ("脚本.svg", b64encode(b"<svg/>").decode()),
+        ("旧版.doc", b64encode(bytes.fromhex("d0cf11e0a1b11ae1")).decode()),
+        ("工具.exe", b64encode(b"MZ").decode()),
+        ("二进制.md", b64encode(b"abc\x00def").decode()),
+        ("乱码.json", b64encode(b"\xff\xfe{").decode()),
+    ]:
+        rejected = a.post(url, json={"client_id": "bad-" + name, "name": name, "content": content})
+        assert rejected.status_code == 400, (name, rejected.text)
+
+
 def test_attachment_guards(monkeypatch):
     from fastapi import HTTPException
     import pytest
     from file_guard import inspect_upload
-    for data, ext in [(b"%PDF-1.4 /J#53 endobj startxref %%EOF", "pdf"), (b"bad", "png"), (b"bad", "jpg")]:
+    for data, ext in [(b"%PDF-1.4 /J#53 endobj startxref %%EOF", "pdf"), (b"bad", "png"), (b"bad", "jpg"), (b"bad", "gif"), (b"bad", "webp"), (b"bad", "bmp")]:
         with pytest.raises(HTTPException) as error:
             inspect_upload(data, ext)
         assert error.value.status_code == 400

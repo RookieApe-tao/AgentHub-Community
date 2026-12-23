@@ -56,10 +56,14 @@ def office(data, ext):
         raise HTTPException(422, "文档损坏、含宏或超出安全解析范围，请另存为普通 DOCX / XLSX 后重试")
 
 
+TEXT_EXT = ("txt", "md", "markdown", "log", "csv", "tsv", "json", "xml", "yaml", "yml",
+            "ini", "conf", "cfg", "html", "htm")
+
+
 def extract(file):
     ext = file.name.rsplit(".", 1)[-1].lower()
-    if ext == "txt":
+    if ext in TEXT_EXT:
         return file.content.decode("utf-8-sig")
     if ext in ("docx", "xlsx"):
         return office(file.content, ext)
-    raise HTTPException(422, "仅支持 TXT、DOCX、XLSX 文本")
+    raise HTTPException(422, "仅支持 TXT、MD、CSV、JSON、XML、YAML、HTML 等文本及 DOCX、XLSX")

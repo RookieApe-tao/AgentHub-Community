@@ -123,23 +123,27 @@ def validate(payload):
         raise HTTPException(400, "文件编码错误")
     if not data:
         raise HTTPException(413, "附件不能为空")
-    if not re.fullmatch(r"[\w][\w ().-]*\.(?:txt|pdf|png|jpe?g|docx|xlsx)", payload.name, re.I):
-        raise HTTPException(400, "请使用普通文件名，仅支持 TXT、PNG、JPEG、PDF、DOCX、XLSX")
+    if not re.fullmatch(r"[\w][\w ().-]*\.(?:txt|md|markdown|log|csv|tsv|json|xml|yaml|yml|ini|conf|cfg|html?|pdf|docx|xlsx|png|jpe?g|gif|webp|bmp)", payload.name, re.I):
+        raise HTTPException(400, "请使用普通文件名，仅支持 TXT、MD、CSV、JSON、XML、YAML、HTML 等文本，PNG、JPEG、GIF、WebP、BMP 图片及 PDF、DOCX、XLSX")
     ext = payload.name.rsplit(".", 1)[-1].lower()
     valid = {
         "png": data.startswith(b"\x89PNG\r\n\x1a\n") and data.endswith(b"IEND\xaeB\x60\x82"),
         "pdf": data.startswith(b"%PDF-") and data.rstrip().endswith(b"%%EOF"),
         "jpg": data.startswith(b"\xff\xd8\xff") and data.endswith(b"\xff\xd9"),
+        "gif": data[:6] in (b"GIF87a", b"GIF89a"),
+        "webp": data[:4] == b"RIFF" and data[8:12] == b"WEBP",
+        "bmp": data[:2] == b"BM",
     }
     if ext in ("docx","xlsx"):
         from extract import office
         office(data,ext)
         valid[ext] = True
-    if ext == "txt":
+    from extract import TEXT_EXT
+    if ext in TEXT_EXT:
         try:
-            valid["txt"] = "\x00" not in data.decode("utf-8")
+            valid[ext] = "\x00" not in data.decode("utf-8")
         except UnicodeDecodeError:
-            valid["txt"] = False
+            valid[ext] = False
     if not valid.get("jpg" if ext == "jpeg" else ext):
         raise HTTPException(400, "文件内容与扩展名不匹配")
     from file_guard import inspect_upload

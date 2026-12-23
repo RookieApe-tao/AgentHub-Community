@@ -119,6 +119,10 @@ export function useReceipts(kind:string,peer:string){
  }
 }
 
+const IMAGE_TYPES:Record<string,string>={png:'image/png',gif:'image/gif',webp:'image/webp',bmp:'image/bmp'}
+function imageType(name:string){return IMAGE_TYPES[name.split('.').pop()?.toLowerCase()??'']||'image/jpeg'}
+
+
 export function ImagePreview({url,name}:{url:string,name:string}){
  const [src,set]=useState(''),[err,fail]=useState(''),[busy,lock]=useState(false)
  const ref=useRef<HTMLDialogElement>(null)
@@ -128,7 +132,7 @@ export function ImagePreview({url,name}:{url:string,name:string}){
   try{
    const response=await fetch(url,{cache:'no-store'})
    if(!response.ok)throw Error('图片不可用或无权访问')
-   set(URL.createObjectURL(new Blob([await response.blob()],{type:/png$/i.test(name)?'image/png':'image/jpeg'})))
+   set(URL.createObjectURL(new Blob([await response.blob()],{type:imageType(name)})))
   }catch(e){fail((e as Error).message)}finally{lock(false)}
  }
  return <><button className="previewLink" onClick={open} disabled={busy}>{busy?'加载中…':'预览图片'}</button>

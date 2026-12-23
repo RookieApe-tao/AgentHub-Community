@@ -12,6 +12,10 @@ type Saved=Pick<State,'kind'|'peer'>&{id:number,body:string,created_at:string}
 type Store={targets:Target[],rows:State[],saved:Saved[],refresh:()=>void,warn:(s:string)=>void}
 const Context=createContext<Store>({targets:[],rows:[],saved:[],refresh(){},warn(){}})
 const path=(kind:string,peer:string)=>'/conversations/'+kind+'/'+peer
+const UPLOAD_ACCEPT='.txt,.md,.markdown,.log,.csv,.tsv,.json,.xml,.yaml,.yml,.ini,.conf,.cfg,.html,.htm,.png,.jpg,.jpeg,.gif,.webp,.bmp,.pdf,.docx,.xlsx'
+const UPLOAD_TYPES='文本（TXT、MD、CSV、JSON、XML、YAML、HTML 等）、图片（PNG、JPEG、GIF、WebP、BMP）及 PDF、DOCX、XLSX'
+const IMAGE_FILE=/\.(png|jpe?g|gif|webp|bmp)$/i
+const TEXT_FILE=/\.(txt|md|markdown|log|csv|tsv|json|xml|yaml|yml|ini|conf|cfg|html?|pdf|docx|xlsx)$/i
 export function Messaging({children,notify,enabled,targets}:{targets:Target[],children:ReactNode,notify:(s:string)=>void,enabled:boolean}){
  const [rows,setRows]=useState<State[]>([])
  const [saved,setSaved]=useState<Saved[]>([])
@@ -96,8 +100,8 @@ export function Tools({kind,peer,refresh,field,thread=""}:{thread?:string,field:
   return ()=>{area.removeEventListener('dragover',over);area.removeEventListener('drop',drop)}
  },[field,busy,peer,thread])
  return <div className="messageTools"><QuickInsert field={field}/>
- <button disabled={busy} aria-label="发送附件" title="选择后立即发送 · TXT、PNG、JPEG、PDF、DOCX、XLSX" onClick={()=>input.current?.click()}><Paperclip/>附件</button>
- <input ref={input} type="file" hidden accept=".txt,.png,.jpg,.jpeg,.pdf,.docx,.xlsx" onChange={e=>{const f=e.target.files?.[0];if(f)update(f);e.target.value=''}}/>
+ <button disabled={busy} aria-label="发送附件" title={'选择后立即发送 · '+UPLOAD_TYPES} onClick={()=>input.current?.click()}><Paperclip/>附件</button>
+ <input ref={input} type="file" hidden accept={UPLOAD_ACCEPT} onChange={e=>{const f=e.target.files?.[0];if(f)update(f);e.target.value=''}}/>
  <button disabled={busy} onClick={()=>update()}>{muted?<BellOff/>:<Bell/>}{muted?'取消静音':'静音'}</button>
  </div>
 }
@@ -170,7 +174,7 @@ export function Bubble(props:BubbleProps){
   catch(e){warn((e as Error).message)}
  }
  if(body==='［消息已撤回］')return <p className="muted">{body}</p>
- return <>{file?<p className="bubbleText">{/\.(png|jpe?g)$/i.test(file[2])&&<ImagePreview url={'/api/v1/files/'+file[1]} name={file[2]}/>}<a href={'/api/v1/files/'+file[1]} download><Download/>{file[2]}</a>{/\.(txt|pdf|docx|xlsx)$/i.test(file[2])&&<Preview id={file[1]} name={file[2]}/>}</p>:<Reading body={body}/>}
+ return <>{file?<p className="bubbleText">{IMAGE_FILE.test(file[2])&&<ImagePreview url={'/api/v1/files/'+file[1]} name={file[2]}/>}<a href={'/api/v1/files/'+file[1]} download><Download/>{file[2]}</a>{TEXT_FILE.test(file[2])&&<Preview id={file[1]} name={file[2]}/>}</p>:<Reading body={body}/>}
  {Array.from(body.matchAll(/\[资料:([a-f0-9]{32})@(\d+)\]/g),(m,i)=><button key={i} onClick={()=>window.dispatchEvent(new CustomEvent('citation',{detail:m[1]}))}>查看引用 · v{m[2]}</button>)}
  <div className="messageFooter"><MessageActions {...props}/><button className="saveStar" title={on?'取消收藏':'收藏消息'} onClick={toggle}><Star fill={on?'#f9b139':'none'}/></button>{reportable&&<Report kind={kind} peer={peer} id={id}/>}{props.receipt}</div></>
 }

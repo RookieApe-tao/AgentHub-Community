@@ -31,6 +31,32 @@ def png_ok(data):
     return False
 
 
+def gif_ok(data):
+    if data[:6] not in (b"GIF87a", b"GIF89a") or len(data) < 14 or b"\x3b" not in data[-16:]:
+        return False
+    width, height = struct.unpack_from("<HH", data, 6)
+    return 0 < width * height <= 40000000
+
+
+def webp_ok(data):
+    if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        return False
+    return abs(int.from_bytes(data[4:8], "little") - (len(data) - 8)) <= 1
+
+
+def bmp_ok(data):
+    if len(data) < 26 or data[:2] != b"BM":
+        return False
+    header = int.from_bytes(data[14:18], "little")
+    if header == 12:
+        width, height = struct.unpack_from("<HH", data, 18)
+    elif header >= 40:
+        width, height = struct.unpack_from("<ii", data, 18)
+    else:
+        return False
+    return 0 < abs(width) * abs(height) <= 40000000
+
+
 def inspect_upload(data, ext):
     if ext == "pdf":
         names = re.sub(rb"#([0-9a-fA-F]{2})", lambda m: bytes([int(m[1],16)]), data)
@@ -42,6 +68,12 @@ def inspect_upload(data, ext):
         raise HTTPException(400, "PNG 数据损坏或像素过多")
     if ext in ("jpg", "jpeg") and (b"\xff\xda" not in data or not re.search(rb"\xff[\xc0-\xc3]", data)):
         raise HTTPException(400, "JPEG 结构不完整")
+    if ext == "gif" and not gif_ok(data):
+        raise HTTPException(400, "GIF 数据损坏或像素过多")
+    if ext == "webp" and not webp_ok(data):
+        raise HTTPException(400, "WebP 数据损坏")
+    if ext == "bmp" and not bmp_ok(data):
+        raise HTTPException(400, "BMP 数据损坏或像素过多")
     path = os.getenv("CLAMD_SOCKET")
     if not path:
         return

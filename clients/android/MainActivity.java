@@ -243,7 +243,7 @@ public final class MainActivity extends Activity {
             if (disposition != null && disposition.startsWith(prefix)) {
                 String name = Uri.decode(disposition.substring(prefix.length())).trim();
                 if (name.length() <= 180 && !name.contains("/") && !name.contains("\\")
-                        && name.matches("(?i)[^\\p{Cntrl}]+\\.(txt|png|jpg|jpeg|pdf|docx|xlsx)")) filename = name;
+                        && name.matches("(?i)[^\\p{Cntrl}]+\\.(txt|md|markdown|log|csv|tsv|json|xml|yaml|yml|ini|conf|cfg|html?|png|jpe?g|gif|webp|bmp|pdf|docx|xlsx)")) filename = name;
             }
             Intent target = new Intent(Intent.ACTION_CREATE_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
