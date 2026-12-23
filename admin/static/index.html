@@ -9,6 +9,24 @@
   <link rel="stylesheet" href="/style.css?v=layout2">
 </head>
 <body>
+  <section id="setup" class="loginShell" hidden>
+    <form id="setupForm" class="loginCard" method="post">
+      <div class="loginMark"><span class="logo">A</span></div>
+      <p class="eyebrow">AGENTHUB OPERATIONS</p>
+      <h1>创建首位管理员</h1>
+      <p class="loginLead">仅首次部署需要。请按自部署文档在部署主机生成初始化码，15 分钟内有效。创建后只能使用管理员账号登录。</p>
+      <label for="setupCode">初始化码</label>
+      <input type="password" id="setupCode" autocomplete="one-time-code" maxlength="128" required>
+      <label for="setupId">管理员账号</label>
+      <input id="setupId" autocomplete="username" minlength="3" maxlength="32" placeholder="3 至 32 位字母、数字、点、下划线或短横线" required>
+      <label for="setupPassword">密码（至少 16 个字符）</label>
+      <input type="password" id="setupPassword" autocomplete="new-password" minlength="16" maxlength="256" required>
+      <label for="setupConfirm">确认密码</label>
+      <input type="password" id="setupConfirm" autocomplete="new-password" minlength="16" maxlength="256" required>
+      <button class="btn primary wide" type="submit" id="setupSubmit">创建管理员</button>
+      <output id="setupError" class="formError" role="alert"></output>
+    </form>
+  </section>
   <section id="login" class="loginShell" hidden>
     <form id="loginForm" class="loginCard" novalidate>
       <div class="loginMark"><span class="logo">A</span></div>
@@ -114,6 +132,6 @@
 
   <div id="notice" class="notice" role="status" aria-live="polite"></div>
   <noscript><p class="noscript">运营控制台需要启用 JavaScript。</p></noscript>
-  <script src="/app.js?v=layout2"></script>
+  <script src="/app.js?v=setup1"></script>
 </body>
 </html>

@@ -49,7 +49,7 @@ def run():
         missing.pop("confirm_password")
         check(a.post("/register", json=missing), {422})
         check(a.post("/register", json=dict(alice, confirm_password="not-the-same")), {422})
-        for reserved in ("momo", "sysadmin", "qaadmin"):
+        for reserved in ("sysadmin", "qaadmin"):
             check(a.post("/register", json=dict(alice, id=reserved)), {409})
         print("PASS required password confirmation and reserved operator names")
         for user, data in [(a, alice), (b, bob), (c, carol)]:

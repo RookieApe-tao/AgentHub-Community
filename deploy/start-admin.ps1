@@ -3,6 +3,10 @@ $ErrorActionPreference = "Stop"
 Set-Location "$PSScriptRoot/.."
 $project = if ($QA) {"agenthubqa"} else {"agenthub"}
 $config = if ($QA) {".env.qa-admin"} else {".env.admin"}
+if (!$QA -and !(Test-Path -LiteralPath $config)) {
+    python deploy/init_admin.py
+    if ($LASTEXITCODE) {throw 'Operator configuration failed'}
+}
 $line = Get-Content -LiteralPath $config | Where-Object { $_ -match '^ADMIN_DB_PASSWORD=' }
 if ($line -cnotmatch '^ADMIN_DB_PASSWORD=[a-f0-9]{64}$' -or !$line) { throw 'Missing operator DB credential' }
 $password = $line.Split('=')[1]

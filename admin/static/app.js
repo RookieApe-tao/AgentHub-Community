@@ -2863,6 +2863,36 @@
     });
   }
 
+  async function submitSetup(event) {
+    event.preventDefault();
+    var error = $('setupError'), button = $('setupSubmit');
+    var id = $('setupId').value.trim(), password = $('setupPassword').value;
+    if (!/^[a-zA-Z0-9_.-]{3,32}$/.test(id)) {
+      error.textContent = '账号需为 3 至 32 位字母、数字、点、下划线或短横线。';
+      return;
+    }
+    if (password !== $('setupConfirm').value) {
+      error.textContent = '两次输入的密码不一致。';
+      return;
+    }
+    button.disabled = true;
+    error.textContent = '';
+    try {
+      await api('/setup', {method: 'POST', body: {id: id, password: password, code: $('setupCode').value.trim()}});
+      $('loginId').value = id;
+    } catch (err) {
+      if (err.status !== 409) {
+        error.textContent = err.message;
+        return;
+      }
+    } finally {
+      button.disabled = false;
+    }
+    $('setupForm').reset();
+    $('setup').hidden = true;
+    showLogin('管理员已配置，请登录。');
+  }
+
   async function boot() {
     wireActionDialog();
     wireAppealDialog();
@@ -2870,6 +2900,13 @@
     tickClock();
     clockTimer = setInterval(tickClock, 1000);
     try {
+      var setup = await api('/setup');
+      if (setup.required) {
+        $('setupForm').addEventListener('submit', submitSetup);
+        $('setup').hidden = false;
+        $('setupCode').focus();
+        return;
+      }
       var user = await api('/me');
       enterConsole(user);
     } catch (err) {

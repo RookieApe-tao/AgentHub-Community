@@ -39,32 +39,32 @@ python deploy/start.py
 
 开发环境仅绑定本机回环地址。已部署的云端入口单独处理 HTTPS、Secure Cookie 和入口限流。应用使用独立数据库角色和事务级身份隔离。不要将此开发配置直接暴露公网。
 
-既有实例升级前先备份数据库，保留原 POSTGRES_PASSWORD，给 .env 补充独立的 64 位十六进制 APP_DB_PASSWORD。升级会撤销旧管理员的用户会话，保留其个人数据并降为普通用户。用户站允许注册，要求密码和确认密码一致。momo、sysadmin 和 qaadmin 为保留账号，禁止用户注册。
+[打开 AgentHub 官方在线试用](https://agenthub.taila15421.ts.net/)。官方试用仅提供用户工作台。
 
-## 独立运营后台
+既有实例升级前先备份数据库，保留原 POSTGRES_PASSWORD，给 .env 补充独立的 64 位十六进制 APP_DB_PASSWORD。升级会撤销旧管理员的用户会话，保留其个人数据并降为普通用户。用户站允许注册，要求密码和确认密码一致。服务端保留的内部账号名称不可用于普通用户注册。
 
-用户站和运营后台有独立镜像、Compose 项目、域名或回环地址、登录接口、数据库角色和 Cookie。两个系统只通过 PostgreSQL 共享业务状态。用户服务不能访问管理操作记录或更新禁用状态。后台数据库角色使用只读视图审核私聊，不能读取密码摘要、助手令牌、审批动作或任务正文。一次性迁移容器使用数据库所有者身份，两个运行中的应用均不用所有者权限。
+## 自部署运营后台
 
-Windows 后台脚本使用名为 `agenthub` 的 Compose 项目。请在专用环境中按上文克隆到 AgentHub 目录，或在首次启动用户系统前设置 `$env:COMPOSE_PROJECT_NAME = "agenthub"`。在仓库根目录先启动用户系统，再执行下列步骤。首次运行 init_admin.py 需安装 argon2-cffi，按提示输入独立密码。脚本只创建一个超管配置，保存在忽略提交的 .env.admin，禁止向用户容器挂载该文件。再次启动只运行最后一条命令。
+用户站和运营后台有独立镜像、Compose 项目、域名或回环地址、数据库角色和 Cookie。两个系统只通过 PostgreSQL 共享业务状态。用户服务不能访问管理操作记录或更新禁用状态。后台数据库角色使用只读视图审核私聊，不能读取密码摘要、助手令牌、审批动作或任务正文。一次性迁移容器使用数据库所有者身份，两个运行中的应用均不用所有者权限。
 
-~~~powershell
-python deploy/init_admin.py
-./deploy/start-admin.ps1
+后台提供运行概览、用户管理、封号解封、强制下线、助手接入、任务监控、内容审核、申诉复核、操作审计和系统设置。后台会话由单进程保存，重启后需重新登录。封号要求填写原因，会注销已有会话并暂停助手访问。解封不恢复登录，未吊销的助手令牌可继续使用。内容审核要求准确用户 ID、北京时间日期范围和原因，每次查询和翻页都记录审计，不会把聊天正文复制进审计记录。用户在私聊中自行发送的敏感信息仍可能对审核人可见。
+
+在 Windows 上使用 agenthub 作为用户端 Compose 项目名。先启动用户工作台，再从仓库根目录执行 `./deploy/start-admin.ps1`。管理端只应通过受信的本机或加密私有通道访问。请勿向用户容器挂载后台配置或数据卷。
+
+首次打开未配置的后台时，按页面提示创建管理员。在部署主机的私有终端执行下列命令获取一次性初始化码。验证码有效期 15 分钟，重新生成后旧码失效。请勿把输出贴到聊天或日志中。
+
+~~~sh
+docker compose --env-file .env.admin -p agenthub-admin -f compose.admin.yml exec -T console python main.py setup-code
 ~~~
 
-打开 [运营控制台](http://127.0.0.2:18783)，用 momo 独立登录。无注册或普通用户提权接口。控制台提供运行概览、用户管理、封号解封、强制下线、助手接入、任务监控、内容审核、申诉复核、操作审计和系统设置。后台会话由单进程保存，重启后需重新登录。封号要求填写原因，会注销已有会话并暂停助手访问。解封不恢复登录，未吊销的助手令牌可继续使用。内容审核要求准确用户 ID、北京时间日期范围和原因，每次查询和翻页都记录审计，不会把聊天正文复制进审计记录。用户在私聊中自行发送的敏感信息仍可能对审核人可见。
+创建后请用新账号登录并在安全中心开启二次验证。已有完整环境凭据的实例直接登录。配置不完整时请恢复备份，切勿删除配置尝试重置。请加密备份独立的 `.env.admin` 和 `factor-data` 数据卷，后者保存网页创建的账号、密码摘要和二次验证数据。恢复时需配套恢复数据库和数据卷。仅停止用户端时请保持数据库运行。
 
-后台命令使用 docker compose --env-file .env.admin -p agenthub-admin -f compose.admin.yml。仅停止用户端可执行 docker compose stop web backend，数据库应保持运行。彻底停机时先关闭后台，再关闭用户系统。公网环境应保留后台私网或隧道入口，用户站配置独立 HTTPS 域名。
 
 ## 云端部署
 
-生产部署前通过受信任的加密通道将本机已测试的 agenthub-web、agenthub-runtime:round14（以 backend/Dockerfile 构建）、agenthub-admin-console 及 pgvector/pgvector:pg16 镜像导入目标服务器。部署目录为 /opt/agenthub，目录权限 0700。放置两个 compose 文件、deploy 下的 cloud 配置和 ops.sql、backend 运行代码与迁移、前端构建出的 dist 目录及 admin/main.py 和 admin/static。首次部署在目录中用 deploy/init_admin.py 生成独立后台配置，或提供只含 Argon2id 摘要的 operator.hash。执行 sh deploy/cloud.sh。该脚本会生成缺失的数据库密码，运行迁移，配置权限，然后启动两个独立项目。
+生产部署前通过受信任的加密通道将本机已测试的 agenthub-web、agenthub-runtime:round14（以 backend/Dockerfile 构建）、agenthub-admin-console 及 pgvector/pgvector:pg16 镜像导入目标服务器。部署目录为 /opt/agenthub，目录权限 0700。放置两个 compose 文件、deploy 下的 cloud 配置和 ops.sql、backend 运行代码与迁移、前端构建出的 dist 目录及 admin/main.py 和 admin/static。首次运行 sh deploy/cloud.sh 会生成独立后台配置，运行迁移并启动服务。
 
-用户系统监听服务器 127.0.0.1:18781，运营后台监听 127.0.0.2:18783。使用 SSH 本地转发，避免和本机开发实例使用相同的 Cookie 主机。按本机已有 SSH 别名调整下列命令。
-
-~~~sh
-ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.3:19781:127.0.0.1:18781 -L 127.0.0.4:19783:127.0.0.2:18783 your-ssh-alias
-~~~
+用户站和后台使用不同的私有入口，分别管理访问权限和 Cookie。请勿将运营后台转发到用户工作台。
 
 封号后可在登录页提交申诉或查看进度，不会签发工作台登录会话。管理员进入申诉复核，填写回复后批准解封或驳回。
 

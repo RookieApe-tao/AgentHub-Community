@@ -8,17 +8,20 @@ fi
 docker compose -p agenthub -f compose.yml -f deploy/cloud.yml up -d --no-build --wait
 # Bind-mounted Python changes do not alter the Compose service definition.
 docker compose -p agenthub -f compose.yml -f deploy/cloud.yml up -d --no-build --no-deps --force-recreate --wait backend web
-if [ -s operator.hash ] && [ -f .env.admin ]; then
-    { printf "ADMIN_ID=momo\nADMIN_PASSWORD_HASH='%s'\n" "$(cat operator.hash)"
-      grep -vE '^(ADMIN_ID|ADMIN_PASSWORD_HASH)=' .env.admin
+if [ -s operator.hash ]; then
+    test -f .env.admin && grep -q '^ADMIN_ID=.' .env.admin || {
+        echo 'Legacy hash requires an existing operator configuration' >&2
+        exit 1
+    }
+    { grep -v '^ADMIN_PASSWORD_HASH=' .env.admin
+      printf "ADMIN_PASSWORD_HASH='%s'\n" "$(cat operator.hash)"
     } > .env.admin.next
     mv .env.admin.next .env.admin
+    rm -f operator.hash
 fi
 if [ ! -f .env.admin ]; then
-    test -s operator.hash
-    printf "ADMIN_ID=momo\nADMIN_PASSWORD_HASH='%s'\nADMIN_DB_PASSWORD=%s\n" "$(cat operator.hash)" "$(openssl rand -hex 32)" > .env.admin
+    printf "ADMIN_ALLOW_SETUP=1\nADMIN_DB_PASSWORD=%s\n" "$(openssl rand -hex 32)" > .env.admin
 fi
-if [ -f operator.hash ]; then rm -f operator.hash; fi
 password=$(sed -n 's/^ADMIN_DB_PASSWORD=//p' .env.admin)
 test "${#password}" = 64
 { printf "\\set ops_password '%s'\n" "$password"; cat deploy/ops.sql; } | docker compose -p agenthub exec -T db psql -U postgres -d app -v ON_ERROR_STOP=1 -q

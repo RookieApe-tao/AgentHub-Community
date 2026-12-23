@@ -103,7 +103,7 @@ def test_separate_realms(clients):
     fields["confirm_password"] = "incorrect-password"
     assert user.post("register", json=fields).status_code == 422
     fields["confirm_password"] = fields["password"]
-    for reserved in ("momo", "sysadmin", "qaadmin"):
+    for reserved in ("sysadmin", "qaadmin"):
         assert user.post("register", json={**fields, "id": reserved}).status_code == 409
     assert user.post("register", json={**fields, "is_admin": True}).status_code == 422
     assert user.post("register", json=fields).is_success

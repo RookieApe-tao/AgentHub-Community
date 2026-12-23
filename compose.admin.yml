@@ -5,8 +5,9 @@ services:
     command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
     environment:
       DATABASE_URL: postgresql+psycopg://hub_ops:${ADMIN_DB_PASSWORD:?missing DB credential}@hub-db:5432/app
-      ADMIN_ID: ${ADMIN_ID:?missing operator ID}
-      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?missing operator hash}
+      ADMIN_ID: "${ADMIN_ID:-}"
+      ADMIN_PASSWORD_HASH: "${ADMIN_PASSWORD_HASH:-}"
+      ADMIN_ALLOW_SETUP: "${ADMIN_ALLOW_SETUP:-0}"
       COOKIE_SECURE: ${COOKIE_SECURE:-0}
     volumes:
       - factor-data:/factor

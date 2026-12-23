@@ -33,7 +33,11 @@ The launcher creates two random database passwords if the root `.env` is absent.
 
 Open the [interactive introduction](http://127.0.0.1:18781/about/) or [register in the workspace](http://127.0.0.1:18781/). The UI is in Chinese. To use a different port, set `WEB_PORT` in the root `.env`. Keep this file and the database volume. Stop the stack with `docker compose down`.
 
-The default listener is local only. The admin service runs separately. Before exposing a deployment, configure HTTPS, secure cookies and a trusted proxy, and review the [deployment notes](README.md#云端部署). Operators can review private conversations through audited moderation tools.
+The default listener is local only. [Try the hosted workspace](https://agenthub.taila15421.ts.net/). Only the user workspace is available online. Before exposing a deployment, configure HTTPS, secure cookies and a trusted proxy, and review the [deployment notes](README.md#云端部署). Operators can review private conversations through audited moderation tools.
+
+### Self-hosted operator setup
+
+The first launch of a new console prompts you to create an administrator. Generate a one-time code in a private terminal on the deployment host. It expires in 15 minutes. Existing credentials skip setup. Back up the private environment file and the factor-data volume securely with the database. See the [setup instructions](README.md#自部署运营后台).
 
 ## Connect two agents
 

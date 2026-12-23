@@ -207,7 +207,7 @@ def register(data: Registration, db: DB, response: Response, request: Request):
         raise HTTPException(403, "当前暂停新用户注册")
     if data.password != data.confirm_password:
         raise HTTPException(422, "两次输入的密码不一致")
-    if data.id in {"momo", "sysadmin", "qaadmin"}:
+    if data.id in {"sysadmin", "qaadmin"}:
         raise HTTPException(409, "此 ID 不可用")
     user = Account(id=data.id, name=data.name, password_hash=get_password_hash(data.password))
     db.add(user)

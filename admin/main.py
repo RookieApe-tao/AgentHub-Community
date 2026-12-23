@@ -29,10 +29,28 @@ from sqlalchemy import create_engine, text
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 db = create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True, hide_parameters=True)
-operator = os.environ["ADMIN_ID"]
-secret = os.environ["ADMIN_PASSWORD_HASH"]
-if operator not in ("momo", "qaadmin") or not secret.startswith("$argon2id$"):
-    raise RuntimeError("请配置后台账号和 Argon2id 密码摘要")
+factor_dir = Path(os.environ.get("ADMIN_STATE_DIR", "/factor"))
+account_file = factor_dir / "operator.json"
+ticket_file = factor_dir / "setup.json"
+setup_lock = Lock()
+
+
+def load_operator():
+    name = os.getenv("ADMIN_ID", "")
+    password_hash = os.getenv("ADMIN_PASSWORD_HASH", "")
+    if account_file.exists():
+        if name or password_hash:
+            raise RuntimeError("检测到两套后台凭据，请检查配置")
+        stored = json.loads(account_file.read_text(encoding="utf8"))
+        name, password_hash = stored["id"], stored["hash"]
+    elif not name and not password_hash and os.getenv("ADMIN_ALLOW_SETUP") == "1":
+        return "", ""
+    if not re.fullmatch(r"[a-zA-Z0-9_.-]{3,32}", name) or not password_hash.startswith("$argon2id$"):
+        raise RuntimeError("后台账号配置不完整，拒绝开放初始化")
+    return name, password_hash
+
+
+operator, secret = load_operator()
 passwords = PasswordHash.recommended()
 cookie = "agenthub_operator"
 sessions = {}
@@ -140,7 +158,6 @@ def health():
 
 
 factor_lock = Lock()
-factor_dir = Path("/factor")
 pending_factor = {}
 
 
@@ -199,10 +216,69 @@ def invalidate_factor_sessions(old=None):
             pass
 
 
+class Setup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(pattern=r"^[a-zA-Z0-9_.-]{3,32}$")
+    password: str = Field(min_length=16, max_length=256)
+    code: str = Field(min_length=1, max_length=128)
+
+
+def save_private(path, data, *, once=False):
+    import tempfile
+    with tempfile.NamedTemporaryFile(dir=factor_dir, mode="w", delete=False) as tmp:
+        json.dump(data, tmp)
+        tmp.flush()
+        os.fsync(tmp.fileno())
+    try:
+        if once:
+            # Atomic create without overwriting another successful setup.
+            os.link(tmp.name, path)
+        else:
+            os.replace(tmp.name, path)
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
+
+
+def issue_setup_code():
+    if operator or account_file.exists():
+        raise SystemExit("后台已配置，无法生成初始化码")
+    code = secrets.token_urlsafe(32)
+    save_private(ticket_file, {"digest": digest(code), "expires": time.time() + 900})
+    return code
+
+
+@api.get("/setup")
+def setup_status():
+    return {"required": not operator and not account_file.exists()}
+
+
+@api.post("/setup")
+def setup(data: Setup):
+    global operator, secret
+    with setup_lock:
+        if operator or account_file.exists():
+            raise HTTPException(409, "后台已配置，请登录")
+        check_attempt()
+        ticket = json.loads(ticket_file.read_text()) if ticket_file.exists() else {}
+        if ticket.get("expires", 0) <= time.time() or not secrets.compare_digest(
+                ticket.get("digest", ""), digest(data.code)):
+            raise HTTPException(403, "初始化码无效或已过期，请在部署端重新生成")
+        if not data.password.strip() or data.password == data.code:
+            raise HTTPException(422, "请设置独立密码")
+        hashed = passwords.hash(data.password)
+        try:
+            save_private(account_file, {"id": data.id, "hash": hashed}, once=True)
+        except FileExistsError:
+            raise HTTPException(409, "后台已配置，请登录")
+        operator, secret = data.id, hashed
+        ticket_file.unlink(missing_ok=True)
+        return {"created": True}
+
+
 @api.post("/login")
 def login(data: Login, response: Response):
     check_attempt()
-    if not passwords.verify(data.password, secret) or data.id != operator:
+    if not secret or not passwords.verify(data.password, secret) or data.id != operator:
         raise HTTPException(401, "后台账号或密码错误")
     code = data.code.strip()
     with factor_lock:
@@ -1019,7 +1095,7 @@ class Notice(BaseModel):
     recipient: str | None = Field(default=None, max_length=32)
 
 
-def build_router(database, operator_id, auth):
+def build_router(database, auth):
     router = APIRouter(prefix="/admin", dependencies=[Depends(auth)])
 
     def pattern(value):
@@ -1052,7 +1128,7 @@ def build_router(database, operator_id, auth):
     def audit(con, target, action):
         con.execute(text("INSERT INTO adminevent(actor,target,action,created_at) "
                          "VALUES (:actor,:target,:action,:created)"),
-                    dict(actor=operator_id, target=target, action=action, created=datetime.now(UTC)))
+                    dict(actor=operator, target=target, action=action, created=datetime.now(UTC)))
 
     def result_page(page, size, total, items):
         return {"items": items, "page": page, "size": size, "total": total,
@@ -1088,14 +1164,14 @@ def build_router(database, operator_id, auth):
             row = con.execute(text("""
                 UPDATE contentreport SET status=:decision, actor=:actor, decided_at=:now, reply=:reply
                 WHERE id=:id AND status='pending' AND (kind='feedback')=(:decision='reply') RETURNING owner,author,message_id
-            """), dict(id=rid, decision=data.decision, actor=operator_id, now=now, reply=reply)).mappings().first()
+            """), dict(id=rid, decision=data.decision, actor=operator, now=now, reply=reply)).mappings().first()
             if not row:
                 raise HTTPException(409, "举报不存在或已处理，请刷新")
             def notify(uid, title, body):
                 con.execute(text("""
                     INSERT INTO notification(title,body,recipient,created_by,created_at)
                     VALUES (:title,:body,:recipient,:actor,:now)
-                """), dict(title=title, body=body, recipient=uid, actor=operator_id, now=now))
+                """), dict(title=title, body=body, recipient=uid, actor=operator, now=now))
             if data.decision == "reply":
                 notify(row["owner"], f"意见反馈 #{rid} 回复", reply)
                 audit(con, row["author"], f"moderation:reply:{rid}")
@@ -1627,7 +1703,7 @@ def build_router(database, operator_id, auth):
                 VALUES (:title, :body, :recipient, :by, :created)
                 RETURNING id, title, body, recipient, created_by, created_at
             """), dict(title=title, body=body, recipient=recipient,
-                        by=operator_id, created=datetime.now(UTC))).mappings().one()
+                        by=operator, created=datetime.now(UTC))).mappings().one()
             scope = recipient or "all"
             audit(con, scope, "notification:create:" + scope + ":" + str(row["id"]))
         return dict(row)
@@ -1875,7 +1951,13 @@ def build_router(database, operator_id, auth):
 
     return router
 
-api.include_router(build_router(db, operator, auth))
+api.include_router(build_router(db, auth))
 api.include_router(admin)
 app.include_router(api)
 app.mount("/", StaticFiles(directory=Path(__file__).with_name("static"), html=True))
+
+
+if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["setup-code"]:
+        print(issue_setup_code())

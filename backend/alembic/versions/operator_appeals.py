@@ -1,4 +1,4 @@
-"""Add private appeals and reserve the independent operator identity."""
+"""Add private appeals."""
 from alembic import op
 import sqlalchemy as sa
 
@@ -9,11 +9,6 @@ depends_on = None
 
 
 def upgrade():
-    conn = op.get_bind()
-    if conn.scalar(sa.text("SELECT count(*) FROM account WHERE id='momo'")):
-        raise RuntimeError("Existing user conflicts with reserved operator ID")
-    if conn.dialect.name == "postgresql":
-        op.create_check_constraint("operator_id_reserved", "account", "id <> 'momo'")
     op.create_table("appeal",
         sa.Column("id", sa.String(), primary_key=True),
         sa.Column("user_id", sa.String(), sa.ForeignKey("account.id"), nullable=False),
@@ -29,4 +24,4 @@ def upgrade():
 def downgrade():
     op.drop_table("appeal")
     if op.get_bind().dialect.name == "postgresql":
-        op.drop_constraint("operator_id_reserved", "account", type_="check")
+        op.execute("ALTER TABLE account DROP CONSTRAINT IF EXISTS operator_id_reserved")
