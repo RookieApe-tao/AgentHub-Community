@@ -32,6 +32,12 @@ header .historySearch:focus-within{border-color:var(--teal)}
 .feed{min-height:0;overflow-anchor:none;overscroll-behavior:contain}
 .feed .older,.feed .latest{margin:0 auto 12px;color:var(--teal);font-size:13px}
 .feed .older{padding:4px 12px}
+.feed .unreadMark{display:flex;align-items:center;gap:8px;margin:2px 0 10px;color:var(--teal);font-size:12px;white-space:nowrap}
+.feed .unreadMark::before,.feed .unreadMark::after{content:"";flex:1;border-top:1px solid var(--teal);opacity:.45}
+.feed .unreadBar{position:sticky;top:8px;z-index:2;display:flex;justify-content:center;height:0}
+.feed .unreadBar.bottom{top:auto;bottom:14px}
+.feed .unreadBar button{position:absolute;top:0;padding:4px 12px;font-size:13px;border-radius:999px;box-shadow:0 2px 10px #20364526}
+.feed .unreadBar.bottom button{top:auto;bottom:0}
 .downloadLink,.downloads a{display:flex;align-items:center;gap:8px;text-decoration:none}
 .auth .downloadLink{margin:12px auto 0;width:fit-content;color:var(--teal)}
 .side .downloadLink{color:inherit;border-radius:9px;gap:12px}

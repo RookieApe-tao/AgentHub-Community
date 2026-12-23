@@ -1,10 +1,10 @@
 import {useAndroidBack} from './Android'
 import {Picture,PictureEdit,useReceipts} from './Social'
 import {useHistory} from './History'
-import {Bubble, Tools, useRead} from './Messaging'
+import {Bubble, Tools, useRead, useUnread} from './Messaging'
 import {useLive} from './live'
 import {LinkedTasks} from './work'
-import {useEffect,useRef,useState, type FormEvent} from 'react'
+import {Fragment,useEffect,useRef,useState, type FormEvent} from 'react'
 import {ArrowLeft, AtSign, Bot, CirclePlus, MessagesSquare, Users, SendHorizontal} from 'lucide-react'
 import {api, type User, type Message} from './api'
 import type {Agent} from './controls'
@@ -66,6 +66,7 @@ export function Group({mid,room,me,agents,friends,back,open}:Props){
  const history=useHistory<Snapshot['messages'][number]>(feed,'group',joined?room!.id:'','',mid,page==='chat'&&!!data)
  const results=history.items||[]
  useRead(feed,'group',room?.id||'',page==='chat'?history.last:undefined)
+ const unread=useUnread(feed,'group',room?.id||'',history.items,history.last!==undefined)
  const owner=data?.owner===me.id&&!data.frozen
  const receipt=useReceipts('group',joined&&page==='chat'?room!.id:'')
  function manage(action:string,payload:object){
@@ -148,21 +149,21 @@ export function Group({mid,room,me,agents,friends,back,open}:Props){
  {d.status==='pending'&&d.required.includes(me.id)&&!d.approved.includes(me.id)&&<button className="primary" disabled={busy} onClick={()=>discuss('/'+d.id+'/confirm')}>确认授权</button>}
  {d.required.includes(me.id)&&<button className="danger" disabled={busy} onClick={()=>discuss('/'+d.id+'/stop')}>停止讨论</button>}
  </div>}</div>}
- <div className="feed" ref={feed} onScroll={history.scroll}>{history.start}
+ <div className="feed" ref={feed} onScroll={history.scroll}>{unread.top}{history.start}
  {history.query&&history.items?.length===0&&<p className="muted">未找到匹配的消息</p>}
  {!history.query&&history.items?.length===0&&<p className="muted">普通群消息不会唤醒助手。需要回复时，请点「提及助手」。</p>}
  {results.map(m=>{
  const own=!m.agent_id&&m.sender===me.id
  const name=m.agent_id?m.sender+' · 助手':(data.users.find(u=>u.id===m.sender)?.name||m.sender)+' @'+m.sender
- return <article tabIndex={-1} id={'msg-'+m.id} className={own?'mine':''} key={m.id}>
+ return <Fragment key={m.id}>{m.id===unread.mark&&!history.query&&unread.divider}<article tabIndex={-1} id={'msg-'+m.id} className={own?'mine':''}>
  <Picture kind={m.agent_id?'agent':'user'} target={m.agent_id||m.sender}><span className="avatar soft">{m.agent_id?<Bot/>:name.slice(0,1)}</span></Picture>
  <div><small>{name}　{new Date(m.created_at).toLocaleString('zh-CN',{hour12:false})}{m.discussion_id?' · 讨论':''}</small><Bubble author={name} reload={history.reload} reply={s=>{
  const el=field.current;if(!el)return
  if(s.length+el.value.length>4000)return alert('引用后超过 4000 字')
  el.value=s+el.value;el.dispatchEvent(new Event('input'));request.current='';history.reset();el.focus()
  }} reportable={!own} kind="group" peer={room!.id} id={m.id} body={m.body} receipt={own&&!m.discussion_id&&receipt(m.id)}/></div>
- </article>
- })}{history.end}
+ </article></Fragment>
+ })}{unread.bottom}{history.end}
  </div>
  <div className="write">
  {picking&&<div className="mentions">{data.agents.map(a=><button key={a.id} aria-pressed={selected.includes(a.id)} className={selected.includes(a.id)?'soft':''} onClick={()=>choose(selected.includes(a.id)?selected.filter(id=>id!==a.id):[...selected,a.id])}>@{a.name} · {a.owner}</button>)}

@@ -13,11 +13,11 @@ import {Megaphone} from 'lucide-react'
 import {Center,statusName} from './Center'
 import {LayoutDashboard,Ellipsis,X,ChevronRight} from 'lucide-react'
 import {ForgotPassword} from './AccountSecurity'
-import {ChatList, Messaging, Badge, Tools, Bubble, Favorites, useRead,useThreadStatus} from './Messaging'
+import {ChatList, Messaging, Badge, Tools, Bubble, Favorites, useRead,useThreadStatus,useUnread} from './Messaging'
 import {Star} from 'lucide-react'
 import {SettingsView,sections,preferences,type Site,type Prefs} from './SettingsView'
 import {Appeals} from './Appeals'
-import {createContext, useLayoutEffect, useContext, useState, useEffect, useRef, type FormEvent} from 'react'
+import {createContext, Fragment, useLayoutEffect, useContext, useState, useEffect, useRef, type FormEvent} from 'react'
 import {createRoot} from 'react-dom/client'
 import {MessageCircle, Contact, Settings, UserPlus, SendHorizontal, Search, ArrowLeft, Check, LogOut, ArrowRight, MessagesSquare, Users} from 'lucide-react'
 import {api, bindWorkspace, type User, type Message, type Relation, type Action} from './api'
@@ -135,6 +135,7 @@ function Timeline({me,user,agent,original,thread,mid,toolbar,controls}:ChatProps
  const history=useHistory<Message>(feed,kind,user.id,thread,mid)
  const {items,refresh,offline}=history
  useRead(feed,kind,user.id,history.last,thread)
+ const unread=useUnread(feed,kind,user.id,items,history.last!==undefined,thread)
  const mine=(m:Message)=>m.sender===(agent?'user':me.id)
  useLive(me.id,kind,user.id,refresh)
  async function send(){
@@ -147,15 +148,15 @@ function Timeline({me,user,agent,original,thread,mid,toolbar,controls}:ChatProps
   finally{setPending(false);field.focus()}
  }
  return <>{toolbar&&createPortal(<>{controls}{history.control}</>,toolbar)}
- <div ref={feed} className="feed" onScroll={history.scroll}>{history.start}
+ <div ref={feed} className="feed" onScroll={history.scroll}>{unread.top}{history.start}
  {history.query&&items?.length===0&&<p className="muted">未找到匹配的消息</p>}
  {!history.query&&!items?.length&&<p className="muted">{items?agent?'向助手发送第一条消息。':'你们已经是好友了，打个招呼吧。':'正在获取消息…'}</p>}
- {items?.map(m=><article tabIndex={-1} id={'msg-'+m.id} key={m.id} className={mine(m)?'mine':''}>
+ {items?.map(m=><Fragment key={m.id}>{m.id===unread.mark&&!history.query&&unread.divider}<article tabIndex={-1} id={'msg-'+m.id} className={mine(m)?'mine':''}>
  <Avatar kind={agent&&!mine(m)?'agent':'user'} user={mine(m)?me:user}/><div><small>{new Date(m.created_at).toLocaleString('zh-CN',{hour12:false})}</small><Bubble author={mine(m)?me.name:original||user.name} reload={history.reload} reply={s=>{
  const el=input.current;if(!el)return
  if(s.length+el.value.length>4000)return setError('引用后超过 4000 字')
  el.value=s+el.value;el.dispatchEvent(new Event('input'));key.current='';history.reset();el.focus()
- }} reportable={!mine(m)} kind={kind} peer={user.id} id={m.id} body={m.body} receipt={mine(m)&&receipt(m.id)}/></div></article>)}{history.end}</div>
+ }} reportable={!mine(m)} kind={kind} peer={user.id} id={m.id} body={m.body} receipt={mine(m)&&receipt(m.id)}/></div></article></Fragment>)}{unread.bottom}{history.end}</div>
  {agent&&<GenerationPanel id={user.id} thread={thread}/>}
  {offline&&<p role="alert">暂时无法同步，正在重试…</p>}{error&&<p role="alert">{error}</p>}
  {agent&&!agent.active?<p className="muted">令牌已吊销，只可查看历史消息。</p>:<div className="write"><textarea ref={input} onChange={()=>key.current=''} maxLength={4000} readOnly={pending} placeholder="输入消息…" onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send()}}}/>

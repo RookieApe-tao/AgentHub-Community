@@ -1,9 +1,9 @@
 import {useDraft} from './live'
 import {SaveNote} from './Library'
 import {Reading,CopyText} from './Reading'
-import {createContext,useContext,useEffect,useState,useRef,type RefObject,type ReactNode} from 'react'
+import {createContext,useContext,useEffect,useLayoutEffect,useState,useRef,type RefObject,type ReactNode} from 'react'
 import {createPortal} from 'react-dom'
-import {Bot,Users,Ellipsis,Search,Flag,Star,Paperclip,BellOff,Bell,Download} from 'lucide-react'
+import {Bot,Users,Ellipsis,Search,Flag,Star,Paperclip,BellOff,Bell,Download,ArrowUp,ArrowDown} from 'lucide-react'
 import {Picture,ImagePreview,QuickInsert,useSocial} from './Social'
 import {api} from './api'
 
@@ -40,6 +40,59 @@ export function Badge({kind,peer}:{kind:string,peer:string}){
 export function useThreadStatus(peer:string){
  return useContext(Context).rows.find(r=>r.kind==='agent'&&r.peer===peer)?.threads
 }
+export function useUnread(feed:RefObject<HTMLDivElement|null>,kind:string,peer:string,items:{id:number}[]|undefined,live:boolean,thread=""){
+ const {rows}=useContext(Context)
+ const state=rows.find(r=>r.kind===kind&&r.peer===peer)
+ const key=kind+':'+peer+':'+thread
+ const track=useRef<{key:string,read?:number|null,seenId?:number|null,last?:number,used?:boolean}>({key})
+ const shown=useRef<number|null>(null),pin=useRef(false)
+ if(track.current.key!==key)track.current={key},shown.current=null
+ const [mark,setMark]=useState<number|null>(null),[pins,setPins]=useState({above:false,fresh:false,below:false})
+ useLayoutEffect(()=>{
+  const t=track.current
+  // Sample the read position once per open, before the newest message is marked as read.
+  if(t.read===undefined&&state)t.read=state.marked||!(thread?state.threads?.[thread]?.unread:state.unread)?null:(thread?state.threads?.[thread]?.read_id:state.read_id)||0
+  if(mark!==null&&!items?.some(m=>m.id===mark))setMark(null)
+  if(!items?.length)return
+  // First unread message of this open, then the first message of each batch that arrives while open.
+  const read=t.read,opened=read!==undefined&&read!==null&&!t.used?items.find(m=>m.id>read)?.id:undefined
+  if(opened!==undefined)t.used=true
+  const last=t.last,start=opened??(last===undefined?undefined:items.find(m=>m.id>last)?.id)
+  pin.current=!!feed.current&&feed.current.scrollHeight-feed.current.scrollTop-feed.current.clientHeight<=24
+  if(start&&(mark===null||t.seenId===mark)){t.seenId=null;setMark(start)}
+  t.last=items.at(-1)?.id
+ },[key,state,items])
+ useLayoutEffect(()=>{
+  const el=feed.current
+  if(!el)return
+  // Keep the newest message in view when the divider first appears above it.
+  if(mark!==null&&shown.current!==mark){shown.current=mark;if(pin.current)el.scrollTop=el.scrollHeight}
+  function measure(){
+   const el=feed.current,t=track.current
+   if(!el||document.hidden)return
+   const node=el.querySelector<HTMLElement>('[data-unread-mark]'),box=el.getBoundingClientRect(),top=node?.getBoundingClientRect().top??0
+   const inside=!!node&&top>=box.top&&top<=box.bottom-24
+   if(node&&live&&inside)t.seenId=mark
+   const unseen=!!node&&live&&t.seenId!==mark&&!inside,above=unseen&&top<box.top+24,fresh=unseen&&top>box.bottom-24
+   const below=live&&el.scrollHeight-el.scrollTop-el.clientHeight>120
+   setPins(p=>p.above===above&&p.fresh===fresh&&p.below===below?p:{above,fresh,below})
+  }
+  measure()
+  if(!live)return
+  el.addEventListener('scroll',measure,{passive:true}),document.addEventListener('visibilitychange',measure)
+  const resize=new ResizeObserver(measure)
+  resize.observe(el)
+  return()=>{el.removeEventListener('scroll',measure),document.removeEventListener('visibilitychange',measure),resize.disconnect()}
+ },[feed,mark,items,live])
+ function jump(){
+  const el=feed.current,node=el?.querySelector<HTMLElement>('[data-unread-mark]')
+  if(el&&node)el.scrollTop+=node.getBoundingClientRect().top-el.getBoundingClientRect().top-32
+ }
+ return {mark,divider:mark?<div className="unreadMark" data-unread-mark role="separator">以下为新消息</div>:null,
+ top:live&&pins.above?<div className="unreadBar"><button className="soft" onClick={jump}><ArrowUp/>新消息</button></div>:null,
+ bottom:live&&pins.below?<div className="unreadBar bottom"><button className="soft" onClick={()=>{pins.fresh?jump():feed.current?.scrollTo({top:feed.current.scrollHeight})}}><ArrowDown/>{pins.fresh?'新消息':'回到最新'}</button></div>:null}
+}
+
 export function useRead(feed:RefObject<HTMLDivElement|null>,kind:string,peer:string,last?:number,thread=""){
  const {rows,refresh}=useContext(Context)
  const state=rows.find(r=>r.kind===kind&&r.peer===peer)
