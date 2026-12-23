@@ -38,10 +38,13 @@ def run():
                 mid = question["id"]
                 reply = "连接正常"
                 if os.getenv("LOCAL_MODEL"):
+                    messages = [{"role": "assistant" if m["sender"] == "agent" else "user",
+                                 "content": m["body"]} for m in question.get("context_messages", [])]
+                    messages.append({"role": "user", "content": question["body"]})
                     # Separate client to prevent forwarding Hub credentials.
                     result = httpx.post("http://127.0.0.1:11434/v1/chat/completions",
                         json={"model":os.environ["LOCAL_MODEL"], "stream":False,
-                              "messages":[{"role":"user","content":question["body"]}]},
+                              "messages":messages},
                         timeout=120, trust_env=False).raise_for_status()
                     reply = result.json()["choices"][0]["message"]["content"]
                 # Stable ID prevents duplicate replies after interrupted ack.

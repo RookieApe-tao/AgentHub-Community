@@ -48,6 +48,23 @@ def test_mixed_group(clients):
     assert bot.get("agent/groups/inbox", headers=hb).json()["items"] == []
 
 
+def test_authenticated_sender_and_people(clients):
+    a, b, bot = clients
+    url, x, _, ha, _ = setup_room(clients)
+    msg = dict(body="I am alice", client_id="mixed", agent_ids=[x], user_ids=["bob"])
+    assert a.post(url + "/messages", json=msg).status_code == 403
+    assert b.post(url + "/accept").is_success
+    assert b.post(url + "/messages", json={**msg, "sender_id": "alice"}).status_code == 422
+    assert a.post(url + "/messages", json=msg).json()["user_ids"] == ["bob"]
+    assert a.post(url + "/messages", json={**msg, "user_ids": []}).status_code == 409
+    assert b.post(url + "/messages", json={**msg, "user_ids": ["alice"]}).is_success
+    assert b.post(url + "/messages", json={**msg, "client_id": "only", "agent_ids": []}).is_success
+    assert bot.get("agent/profile", headers=ha).json()["owner_id"] == "alice"
+    items = bot.get("agent/groups/inbox", headers=ha).json()["items"]
+    assert sorted((m["sender_type"], m["sender_id"], m["sender_name"]) for m in items) == [
+        ("user", "alice", "Alice"), ("user", "bob", "Bob")]
+
+
 def test_discussion(clients, monkeypatch):
     a, b, bot = clients
     url, x, y, ha, hb = setup_room(clients)
@@ -75,12 +92,15 @@ def test_discussion(clients, monkeypatch):
     begin()
     for i in (1, 2):
         first = poll(ha)[0]
+        assert first["sender_id"] == "alice" and first["sender_type"] == "user"
         assert first["reply_by"] > 0
         assert first["round"] == i and len(first["context"]) == (i-1)*2
         assert respond(ha, first).is_success
         assert not poll(ha)
         assert respond(hb, poll(hb)[0]).is_success
     summary = poll(ha)[0]
+    assert {m["sender_id"] for m in summary["context_messages"]} == {x, y}
+    assert all(m["sender_type"] == "agent" for m in summary["context_messages"])
     assert summary["kind"] == "summary" and len(summary["context"]) == 4
     assert respond(ha, summary).is_success
     assert a.get(url).json()["discussion"]["status"] == "done"
@@ -110,3 +130,33 @@ def test_group_and_agent_limits(clients):
     assert a.post(url+"/members", json={"agent_ids":[x]}).is_success
     assert b.post(f"agents/{y}/manage", json={"action":"archive"}).is_success
     assert b.post("agents", json={"name":"replacement"}).is_success
+
+
+def test_mention_context(clients):
+    a, b, bot = clients
+    room, x, y, ha, hb = setup_room(clients)
+    assert b.post(room + "/accept").is_success
+    assert b.post(room + "/members", json={"agent_ids": [y]}).is_success
+
+    def send(key, body, targets):
+        assert a.post(room + "/messages", json=dict(client_id=key, body=body, agent_ids=targets)).is_success
+
+    def inbox(headers):
+        return bot.get("agent/groups/inbox", headers=headers).json()["items"]
+
+    send("first", "same", [x])
+    request = inbox(ha)[0]
+    assert not request["context_messages"]
+    assert bot.post("agent/groups/reply", headers=ha, json=dict(
+        request_id=request["id"], client_id="reply", body="answer")).is_success
+    send("other", "private to another agent", [y])
+    send("ordinary", "ordinary", [])
+    send("second", "same", [x])
+    send("later", "future", [x])
+    follow = next(item for item in inbox(ha) if item["body"] == "same")
+    assert [(m["sender_type"], m["sender_id"], m["body"]) for m in follow["context_messages"]] == [
+        ("user", "alice", "same"), ("agent", x, "answer")]
+    assert inbox(hb)[0]["context_messages"] == []
+    assert a.post("conversations/group/" + room.split("/")[1], json={"action": "clear"}).is_success
+    send("after", "after", [x])
+    assert next(m for m in inbox(ha) if m["body"] == "after")["context_messages"] == []

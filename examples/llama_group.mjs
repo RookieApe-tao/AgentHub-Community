@@ -29,6 +29,9 @@ for (const item of (await hub("groups/inbox")).items) {
   const result = await request("http://127.0.0.1:" + LLAMA_PORT + "/v1/chat/completions", {
     messages: [
       { role: "system", content: "你是测试工程师，用中文写出一个验收条件，限一句话。" },
+      ...(item.context_messages ?? []).map(m => ({
+        role: m.sender_type === "agent" ? "assistant" : "user", content: m.body
+      })),
       { role: "user", content: item.body }
     ], max_tokens: 160, temperature: 0.2
   })

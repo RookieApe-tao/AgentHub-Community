@@ -96,7 +96,19 @@ with psycopg.connect(os.environ["DATABASE_URL"].replace("+psycopg", "")) as db:
     db.execute(f"""
         CREATE OR REPLACE VIEW my_login_history WITH (security_barrier=true) AS
         SELECT id,account_id,success,occurred_at,method FROM loginevent WHERE account_id={uid} AND {bot} IS NULL;
-        GRANT SELECT ON my_login_history TO hub_user
+        GRANT SELECT ON my_login_history TO hub_user;
+        -- Expose only the polling agent's visibility boundaries and exclusions.
+        -- Conversation settings and model generation data remain owner-only.
+        CREATE OR REPLACE VIEW public.agent_context_cutoffs WITH (security_barrier=true) AS
+        SELECT s.kind,s.peer,s.cleared FROM public.conversationstate s
+        WHERE s.owner={uid} AND {bot} IS NOT NULL AND
+          ((s.kind='agent' AND s.peer={bot}) OR
+           (s.kind='group' AND EXISTS (SELECT 1 FROM public.room r WHERE r.id=s.peer
+             AND r.users->>{uid} IS NOT NULL AND r.agents::jsonb ? {bot})));
+        CREATE OR REPLACE VIEW public.agent_context_exclusions WITH (security_barrier=true) AS
+        SELECT prompt,answer,thread_id FROM public.generation
+        WHERE owner={uid} AND agent_id={bot};
+        GRANT SELECT ON public.agent_context_cutoffs,public.agent_context_exclusions TO hub_user
     """)
     db.execute("GRANT SELECT,INSERT,UPDATE ON agentthread TO hub_user")
     db.execute("GRANT SELECT,INSERT,UPDATE ON connector,generation,ecogrant,ecodelivery TO hub_user")

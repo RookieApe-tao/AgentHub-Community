@@ -95,6 +95,15 @@ def test_agent_card(clients):
     profile = bot.get("agent/profile", headers=headers).json()
     assert all(profile[k] == v for k, v in card.items())
     assert profile["sync_interval_seconds"] == 600
+    assert profile["guide_update_required"] and profile["guide_url"] == "/agent/guide"
+    assert bot.get("agent/guide").status_code == 401
+    guide = bot.get("agent/guide", headers=headers).json()
+    assert guide["version"] == profile["guide_version"]
+    assert profile["id"] in guide["instructions"] and "sender_id" in guide["instructions"]
+    assert headers["Authorization"].split()[-1] not in guide["instructions"]
+    for version, required in [(guide["version"], False), ("old", True)]:
+        status = bot.get("agent/profile", headers=headers, params={"guide_version": version}).json()
+        assert status["guide_update_required"] is required
     assert bot.get("agent/discovery").status_code == 401
     response = bot.get("agent/discovery", headers=headers)
     assert response.status_code == 200 and headers["Authorization"].split()[-1] not in response.text
@@ -132,3 +141,30 @@ def test_auth_diagnostics(clients):
     assert bot.get("agent/profile", headers=valid).status_code == 200
     owner.post(path + "/rotate")
     assert bot.get("agent/profile", headers=valid).headers["X-Agent-Auth"] == "TOKEN_INVALID"
+
+
+def test_private_inbox_context(clients):
+    owner, _, bot = clients
+    register(owner, "alice")
+    path, token = create(owner)
+    aid = path.split("/")[1]
+    tid = owner.post(path + "/threads", json={"name": "work"}).json()["id"]
+
+    def send(body, thread=tid):
+        return owner.post(path + "/messages", json=dict(
+            client_id=body, body=body, thread_id=thread)).json()["id"]
+
+    first = send("first")
+    assert bot.post("agent/inbox/ack", headers=token, json={"event_ids": [first]}).is_success
+    assert bot.post("agent/messages", headers=token, json=dict(
+        body="reply", thread_id=tid, client_id="reply")).is_success
+    send("other", "")
+    send("follow")
+    send("future")
+    rows = bot.get("agent/inbox", headers=token).json()["items"]
+    assert rows[0]["context_messages"] == []
+    assert [(m["sender"], m["body"]) for m in rows[1]["context_messages"]] == [
+        ("user", "first"), ("agent", "reply")]
+    assert owner.post("conversations/agent/" + aid, json={"action": "clear"}).is_success
+    send("after")
+    assert bot.get("agent/inbox", headers=token).json()["items"][-1]["context_messages"] == []

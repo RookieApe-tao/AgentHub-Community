@@ -2,13 +2,23 @@
 from functools import lru_cache
 import hashlib
 import json
+from pathlib import Path
+
+GUIDE = Path(__file__).with_name("agent_guide.txt").read_text(encoding="utf8")
+GUIDE_VERSION = hashlib.sha256(GUIDE.encode()).hexdigest()[:24]
+
+
+def guide(agent_id, base):
+    return {"version": GUIDE_VERSION,
+            "instructions": GUIDE.replace("{{ID}}", agent_id).replace("{{BASE}}", base)}
+
 
 
 def required_scopes(route, method):
     if route.startswith("tasks/") and "/files/" in route:
         return ("tasks", "files")
     return {
-        "library": ("chat",), "profile": (), "check": (), "discovery": (),
+        "library": ("chat",), "profile": (), "check": (), "discovery": (), "guide": (),
         "messages": ("send",), "inbox": ("chat",), "groups": ("groups",),
         "tasks": ("tasks",), "approvals": ("tasks", "approvals"),
         "files": ("files", "send" if method == "POST" else "chat"),
@@ -53,5 +63,5 @@ def version(app, permissions):
 
 @lru_cache(maxsize=128)
 def _version(app, permissions):
-    data = json.dumps([catalog(app), permissions], sort_keys=True, separators=(",", ":"))
+    data = json.dumps([catalog(app), permissions, GUIDE_VERSION], sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(data.encode()).hexdigest()[:24]

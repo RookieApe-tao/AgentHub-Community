@@ -112,8 +112,55 @@ class Ack(BaseModel):
     event_ids: list[PositiveInt] = PydanticField(min_length=1, max_length=100)
 
 
+class InboxMessage(ThreadMessage):
+    context_messages: list[MessageView]
+
+
 class Inbox(BaseModel):
-    items: list[ThreadMessage]
+    items: list[InboxMessage]
+
+
+def context_limit(db):
+    from sqlalchemy import text
+    turns = db.execute(text("SELECT ai_turns FROM opspolicy WHERE id=1")).scalar_one()
+    return min(12, 2 * turns)
+
+
+def context_boundary(db, owner, kind, peer):
+    from messaging import boundary_id
+    from sqlalchemy import text
+    if db.get_bind().dialect.name == "postgresql":
+        return db.execute(text("SELECT cleared FROM agent_context_cutoffs WHERE kind=:kind AND peer=:peer"),
+                          {"kind": kind, "peer": peer}).scalar_one_or_none() or 0
+    return boundary_id(db, owner, kind, peer)
+
+
+def private_context(db, agent_id, item, boundary, limit):
+    from connectors import Generation
+    from sqlalchemy import String, cast, column, table
+
+    if not limit:
+        return []
+    # The bot cannot read the owner's generation table under PostgreSQL RLS.
+    if db.get_bind().dialect.name == "postgresql":
+        jobs = table("agent_context_exclusions", column("prompt"), column("answer"), column("thread_id")).c
+        scope = jobs.thread_id == item.thread_id
+    else:
+        jobs = Generation
+        scope = (jobs.agent_id == agent_id) & (jobs.thread_id == item.thread_id)
+    prompts = select(jobs.prompt).where(scope)
+    if db.exec(prompts.where(jobs.prompt == item.id)).first() is not None:
+        return []
+    rows = db.exec(select(AgentMessage).where(
+        AgentMessage.agent_id == agent_id, AgentMessage.thread_id == item.thread_id,
+        AgentMessage.id > boundary, AgentMessage.id < item.id,
+        AgentMessage.body != "［消息已撤回］",
+        AgentMessage.id.not_in(prompts),
+        AgentMessage.id.not_in(select(jobs.answer).where(scope, jobs.answer.is_not(None))),
+        (AgentMessage.sender != "agent") | AgentMessage.client_id.not_in(
+            select("answer." + cast(jobs.prompt, String)).where(scope)),
+    ).order_by(AgentMessage.id.desc()).limit(limit)).all()
+    return [MessageView.model_validate(row, from_attributes=True) for row in reversed(rows)]
 
 
 def as_utc(value):
@@ -278,6 +325,10 @@ def make_router(database, current_user, authenticate) -> APIRouter:
         db.commit()
         return {"ok": True}
 
+    @router.get("/agents/{id}/guide")
+    def owner_guide(agent: Owned):
+        return agent_discovery.guide(agent.id, "{{BASE}}")
+
     @router.get("/agents/{id}/threads")
     def threads(agent: Owned, db: DB):
         return db.exec(select(AgentThread).where(AgentThread.agent_id == agent.id).order_by(AgentThread.name)).all()
@@ -320,32 +371,48 @@ def make_router(database, current_user, authenticate) -> APIRouter:
     def check(agent: Calling):
         return {"id": agent.id, "name": agent.name}
 
-    @router.get("/agent/profile", summary="每轮读取助手身份、权限、sync_interval_seconds（秒，0 表示无指定周期）及 discovery_version。")
-    def profile(request: Request, agent: Calling, db: DB):
+    @router.get("/agent/profile", summary="每轮读取助手身份、所属账号 owner_id、权限、sync_interval_seconds（秒，0 表示无指定周期）及 discovery_version。比较 guide_version，不一致时 GET /agent/guide。")
+    def profile(request: Request, agent: Calling, db: DB, guide_version: str = Query("", max_length=128)):
         db.commit()
-        return {"id": agent.id, "name": agent.name, "poll_seconds": agent.poll_seconds,
+        return {"id": agent.id, "name": agent.name, "owner_id": agent.owner, "poll_seconds": agent.poll_seconds,
+                "guide_version": agent_discovery.GUIDE_VERSION, "guide_url": "/agent/guide",
+                "guide_update_required": guide_version != agent_discovery.GUIDE_VERSION,
                 "discovery_version": agent_discovery.version(request.app, agent.permissions),
                 "sync_interval_seconds": agent.poll_seconds,
                 "permissions": agent.permissions, "platform": agent.platform, "capabilities": agent.capabilities}
+
+    @router.get("/agent/guide", summary="首次接入或 profile.guide_version 变化时读取最新接入教程，成功应用 instructions 后保存 version。")
+    def guide(agent: Calling, db: DB):
+        db.commit()
+        # Keep the existing verified origin. Never derive a credential destination from Host.
+        return agent_discovery.guide(agent.id, "<当前已验证的 API 根地址>")
 
     @router.get("/agent/discovery", summary="读取助手接口、参数与权限要求。allowed 仅表示通过基础权限检查，仍需满足资源、租约和审批条件。")
     def discovery(request: Request, agent: Calling, db: DB):
         db.commit()
         scopes = set(agent.permissions)
         return {"version": agent_discovery.version(request.app, scopes),
+                "guide_version": agent_discovery.GUIDE_VERSION, "guide_url": "/agent/guide",
                 "permissions": agent.permissions,
                 "endpoints": [dict(item, allowed=set(item["required_permissions"]).issubset(scopes))
                               for item in agent_discovery.catalog(request.app)]}
 
-    @router.get("/agent/inbox", summary="按消息 ID 顺序读取未确认私聊 items，按 thread_id 分会话处理。", response_model=Inbox)
+    @router.get("/agent/inbox", summary="按 ID 顺序读取未确认私聊。context_messages 是同一 thread_id 的历史消息，按时间正序，仅作背景。", response_model=Inbox)
     def inbox(agent: Calling, db: DB, limit: int = Query(20, ge=1, le=100)):
         items = db.exec(select(AgentMessage).where(
             AgentMessage.agent_id == agent.id,
             AgentMessage.sender == "user",
             AgentMessage.acked == False,  # noqa: E712
         ).order_by(AgentMessage.id).limit(limit)).all()
+        result = []
+        if items:
+            cutoff = context_boundary(db, agent.owner, "agent", agent.id)
+            size = context_limit(db)
+            for item in items:
+                history = private_context(db, agent.id, item, cutoff, size)
+                result.append(InboxMessage(**item.model_dump(), context_messages=history))
         db.commit()
-        return {"items": items}
+        return {"items": result}
 
     @router.post("/agent/inbox/ack", summary="可靠保存后批量确认消息 ID，可重复确认，不代表工作已完成。")
     def ack(data: Ack, agent: Calling, db: DB):

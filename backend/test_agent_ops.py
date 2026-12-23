@@ -265,7 +265,7 @@ def test_every_agent_route_enforces_each_required_scope(clients):
     assert catalog["version"] != with_chat["version"]
     assert catalog["version"] == bot.get("agent/profile", headers=headers).json()["discovery_version"]
     assert {e["path"] for e in catalog["endpoints"] if e["allowed"]} == {
-        "/agent/check", "/agent/profile", "/agent/discovery"}
+        "/agent/check", "/agent/profile", "/agent/discovery", "/agent/guide"}
     for method, url, body, required in SCOPE_ROUTES:
         if not required:
             continue

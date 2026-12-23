@@ -97,6 +97,9 @@ def test_poll_and_batch(setup):
     assert a.get(url+"/latest").json()["acked"]
     assert bot.post("agent/messages", headers=token, json={"body":"ok","client_id":f"answer.{mid}"}).is_success
     assert a.get(url+"/latest").json()["text"] == "ok"
+    assert a.post(path+"/messages", json=dict(body="normal", client_id="normal")).is_success
+    normal = bot.get("agent/inbox", headers=token).json()["items"][0]
+    assert normal["body"] == "normal" and normal["context_messages"] == []
     aid = path.split("/")[1]
     for action in ("pause", "resume"):
         result = a.post("connectors/batch", json={"ids":[aid,"unknown"],"action":action}).json()

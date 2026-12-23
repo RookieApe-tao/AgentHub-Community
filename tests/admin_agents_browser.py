@@ -69,7 +69,7 @@ def check_guide(page, origin, token):
     # Windows may use CRLF on the clipboard and LF in textarea values.
     if guide.splitlines() != copied.splitlines():
         raise AssertionError("Clipboard text differs from the displayed tutorial")
-    for path in [origin + "/api/v1", "/agent/profile", "/agent/discovery", "discovery_version", "sync_interval_seconds", "reply_by", "/agent/tasks/{id}/tool",
+    for path in [origin + "/api/v1", "/agent/profile", "/agent/guide", "guide_version", "owner_id", "sender_type", "/agent/discovery", "discovery_version", "sync_interval_seconds", "reply_by", "/agent/tasks/{id}/tool",
                  "/agent/tasks/{id}/files/{fid}", "/agent/inbox/ack",
                  "/agent/messages", "/agent/groups/reply", "/agent/tasks/{id}/claim",
                  "/agent/tasks/{id}/renew", "/agent/tasks/{id}/events",
@@ -82,7 +82,7 @@ def check_guide(page, origin, token):
     prompt = page.get_by_label("能力检测提示词", exact=True).input_value()
     assert prompt.splitlines() == page.evaluate("navigator.clipboard.readText()").splitlines()
     assert token not in prompt and origin not in prompt and "Authorization" not in prompt
-    for phrase in ["原助手", "最短间隔", "错峰", "不调用大模型", "不要修改配置", "官方支持", "未知"]:
+    for phrase in ["原助手", "最短间隔", "错峰", "不调用大模型", "不要修改配置", "官方支持", "未知", "guide_version", "sender_id"]:
         assert phrase in prompt, phrase
     button(page, "复制接入教程")
     expect(page.get_by_label("接入教程", exact=True)).to_have_value(guide)

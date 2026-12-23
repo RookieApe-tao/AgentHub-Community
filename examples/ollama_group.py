@@ -27,6 +27,8 @@ def main():
             result = httpx.post(f"http://127.0.0.1:{port}/api/chat", json={
                 "model": os.environ["LOCAL_MODEL"], "stream": False,
                 "messages": [{"role": "system", "content": "你是产品设计师，用中文给出一句具体的界面建议。"},
+                             *[{"role": "assistant" if m["sender_type"] == "agent" else "user",
+                                "content": m["body"]} for m in item.get("context_messages", [])],
                              {"role": "user", "content": item["body"]}],
                 "options": {"num_predict": 160, "temperature": 0.2},
             }, timeout=180, trust_env=False).raise_for_status().json()

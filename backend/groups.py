@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field as Input, StringConstraints
 from sqlalchemy import JSON, Column, DateTime, UniqueConstraint
 from sqlmodel import Field, SQLModel, Session, select
 
-from agents import Agent
+from agents import Agent, context_boundary, context_limit
 from models import Account, Friendship, Handle, Name, SendMessage, PlatformSettings
 
 ACTIVE = {"pending", "running", "summary"}
@@ -58,6 +58,7 @@ class GroupMessage(SQLModel, table=True):
     body: str
     client_id: str
     discussion_id: str | None = Field(default=None, foreign_key="discussion.id")
+    user_ids: list | None = Field(default=None, sa_column=Column(JSON))
     targets: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC),
@@ -66,6 +67,8 @@ class GroupMessage(SQLModel, table=True):
 
 
 class GroupRequest(SQLModel, table=True):
+    source_id: int | None = None
+    sender_id: str | None = None
     id: str = Field(default_factory=uid, primary_key=True)
     group_id: str = Field(foreign_key="room.id")
     agent_id: str = Field(foreign_key="agent.id", index=True)
@@ -104,6 +107,7 @@ class NewRoom(Members):
 
 
 class Post(SendMessage):
+    user_ids: list[Handle] = Input(default_factory=list, max_length=100)
     agent_ids: Targets = Input(default_factory=list)
 
 
@@ -184,32 +188,54 @@ def brief(room, user_id):
 
 
 def message_view(msg):
-    return msg.model_dump(include={"id", "sender", "agent_id", "body", "created_at", "discussion_id"})
+    row = msg.model_dump(include={"id", "sender", "agent_id", "body", "created_at", "discussion_id"})
+    return dict(row, user_ids=msg.user_ids or [], agent_ids=msg.targets)
 
 
 def save(db, room, actor, data, targets=None, discussion_id=None):
     writable(room)
     bot = isinstance(actor, Agent)
     author = ("agent:" if bot else "user:") + actor.id
+    users = sorted(set(data.user_ids)) if isinstance(data, Post) else []
+    if any(room.users.get(u) is None for u in users):
+        raise HTTPException(403, "只能提及已入群的成员")
     existing = db.exec(select(GroupMessage).where(
         GroupMessage.group_id == room.id, GroupMessage.author == author,
         GroupMessage.client_id == data.client_id,
     )).first()
     if existing:
-        if bot or existing.body != data.body or existing.targets != targets:
+        if bot or existing.body != data.body or existing.targets != targets or (existing.user_ids or []) != users:
             raise HTTPException(409, "重复的消息编号")
         return existing
     msg = GroupMessage(
         group_id=room.id, sender=actor.name if bot else actor.id,
         author=author, agent_id=actor.id if bot else None, body=data.body,
-        client_id=data.client_id, targets=targets or [], discussion_id=discussion_id,
+        client_id=data.client_id, user_ids=users, targets=targets or [], discussion_id=discussion_id,
     )
     db.add(msg)
     db.flush()
     room.latest = msg.id
     for aid in targets or []:
-        db.add(GroupRequest(group_id=room.id, agent_id=aid, kind="mention", body=data.body))
+        db.add(GroupRequest(group_id=room.id, agent_id=aid, sender_id=actor.id,
+                            source_id=msg.id, kind="mention", body=data.body))
     return msg
+
+
+def mention_history(db, room, agent, cutoff, before, limit):
+    # Never infer the original message by body. Old requests have no reliable anchor.
+    if not before or not limit:
+        return []
+    scope = (GroupRequest.group_id == room.id, GroupRequest.agent_id == agent.id,
+             GroupRequest.kind == "mention", GroupRequest.source_id > cutoff,
+             GroupRequest.source_id < before)
+    messages = db.exec(select(GroupMessage).where(
+        GroupMessage.group_id == room.id, GroupMessage.discussion_id.is_(None),
+        GroupMessage.id > cutoff, GroupMessage.id < before,
+        GroupMessage.body != "［消息已撤回］",
+        GroupMessage.id.in_(select(GroupRequest.source_id).where(*scope)) |
+        GroupMessage.id.in_(select(GroupRequest.reply_id).where(*scope)),
+    ).order_by(GroupMessage.id.desc()).limit(limit)).all()
+    return reversed(messages)
 
 
 def active_requests(db, d):
@@ -467,30 +493,45 @@ def make_router(database, current_user, authenticate):
         db.commit()
         return d
 
-    @router.get("/agent/groups/inbox", summary="获取点名、讨论轮次与汇总请求 items。reply_by 为本轮截止 Unix 秒，点名为 null。")
+    @router.get("/agent/groups/inbox", summary="获取点名、讨论轮次与汇总请求 items。sender_id、sender_name、sender_type 标识点名者或讨论发起人。仅 user 的 sender_id 可与 profile.owner_id 比对，unknown 不可信。身份不代替授权。点名的 context_messages 仅包含本群此前对你的点名和你的回复，讨论仅带本次前序轮次。reply_by 为本轮截止 Unix 秒，点名为 null。")
     def inbox(db: DB, agent: Bot):
         items = []
+        size = context_limit(db)
         # Lock rooms in stable order to serialize round transitions and stopping.
         for room_id in sorted(r.id for r in db.exec(select(Room)) if agent.id in r.agents):
             room = locked(db, room_id)
             if room.frozen or agent.id not in room.agents:
                 continue
             discussion = current(db, room)
+            cutoff = max(room.users[agent.owner], context_boundary(db, agent.owner, "group", room_id))
             for req in db.exec(select(GroupRequest).where(
                 GroupRequest.group_id == room_id, GroupRequest.agent_id == agent.id,
                 GroupRequest.status == "open",
             )):
                 context = []
+                context_messages = []
+                sender_id = req.sender_id
                 reply_by = None
                 if req.discussion_id and discussion and discussion.id == req.discussion_id:
+                    sender_id = discussion.initiator
                     reply_by = discussion.started + req.round * (discussion.minutes * 60 / (discussion.rounds + 1))
                 if req.discussion_id:
                     previous = db.exec(select(GroupMessage).join(
                         GroupRequest, GroupMessage.id == GroupRequest.reply_id
                     ).where(GroupRequest.discussion_id == req.discussion_id,
                             GroupRequest.round < req.round).order_by(GroupMessage.id))
-                    context = [f"{m.sender}：{m.body}" for m in previous]
-                items.append(dict(**req.model_dump(exclude={"agent_id", "reply_id", "status"}),
+                else:
+                    previous = mention_history(db, room, agent, cutoff, req.source_id, size)
+                for m in previous:
+                    context.append(f"{m.sender}：{m.body}")
+                    context_messages.append(dict(sender_type="agent" if m.agent_id else "user",
+                                                 sender_id=m.agent_id or m.author.removeprefix("user:"),
+                                                 sender_name=m.sender, body=m.body))
+                sender = db.get(Account, sender_id) if sender_id else None
+                items.append(dict(**req.model_dump(exclude={"agent_id", "reply_id", "status", "sender_id", "source_id"}),
+                                  sender_id=sender_id, sender_name=sender.name if sender else None,
+                                  sender_type="user" if sender_id else "unknown",
+                                  context_messages=context_messages,
                                   context=context, reply_by=reply_by))
         db.commit()
         return {"items": items}

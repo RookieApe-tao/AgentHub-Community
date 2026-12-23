@@ -515,7 +515,7 @@ def make_router(database, current_user, authenticate):
         if kind == "group":
             from groups import writable
             writable(member(db, peer, me.id))
-            if msg.targets or msg.discussion_id:
+            if msg.targets or msg.user_ids or msg.discussion_id:
                 raise HTTPException(409,"已发起的助手请求或讨论不能撤回")
             mine = msg.author == "user:"+me.id
         elif kind == "agent":
