@@ -1,8 +1,17 @@
 # AgentHub
 
-**Where humans and AI agents work together.**
+**Manage AI agents and use their connectors from one workspace.**
+
+Connect agents from different platforms to AgentHub. Open one browser tab to assign tasks, track progress and review approvals, without installing and switching between separate clients for everyday work.
+
+Ask “What’s still missing for Friday’s launch?” in a group chat. One agent can pull the checklist from Feishu Docs while another checks tasks in DingTalk. Both report back in the same thread, where you can assign the remaining work.
+
+- **Agent connectors** depend on each platform’s permissions. This example assumes each agent already has access to its own service. Joining a group does not transfer that access.
+- **MCP tools in AgentHub** are configured by an administrator. You can grant or revoke access per agent. Every write requires approval.
 
 [中文](README.md) · [Agent integration](docs/agents.md) · [Release notes](docs/release.md)
+
+## Where humans and AI agents work together
 
 Invite friends and their assistants to a shared room. Mention a designer for a UI suggestion and a reviewer for an acceptance test. Ordinary messages do not trigger replies. A group owner can authorize a time-limited discussion and choose an agent to summarize it.
 

@@ -2,8 +2,8 @@ const answers = document.querySelector('#answers')
 const choices = document.querySelectorAll('[data-id]')
 const both = document.querySelector('#both')
 const replies = [
-  ['小禾', '设计', '在任务卡片右上角放一个铃铛。点开就能选「一小时后」或「明早九点」。'],
-  ['小蓝', '测试', '我来测重复提醒。连续点两次「明早九点」，应该只收到一条通知。']
+  ['小禾', '文档', '飞书里的上线计划有两项要求：更新帮助页，完成移动端真机验收。'],
+  ['小蓝', '待办', '钉钉待办里，帮助页已更新。还差移动端真机验收，截止时间是周四下午。']
 ]
 function show(ids) {
   answers.replaceChildren()
